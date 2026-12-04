@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar'
 import ChatImage, { GalleryThumb } from '../components/ChatImage'
+import ZoomView from '../components/ZoomView'
 import { LinkSheet, LinkText } from '../components/LinkText'
 import { MAX_VIDEO_MB, imageUrl, isVideoFile, isVideoPath, videoType } from '../images'
 import type { ChatSkin } from '../settings'
@@ -159,6 +160,20 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
     return () => b.removeEventListener('touchstart', onTouch)
   }, [])
   const inputRef = useRef<HTMLInputElement>(null)
+  // 입력창은 화면 다시 그리기 없이 직접 관리 (글자 칠 때마다 대화 목록 전체가 다시 그려져 버벅이던 문제)
+  const [hasText, setHasText] = useState(() => !!draft.trim())
+  const composing = useRef(false)
+  const enterWhileComposing = useRef(false)
+  const justSent = useRef<{ text: string; at: number } | null>(null)
+  const draftTimer = useRef<number | null>(null)
+  const saveDraft = (v: string) => {
+    if (draftTimer.current) clearTimeout(draftTimer.current)
+    draftTimer.current = window.setTimeout(() => onDraftChange(v), 400)
+  }
+  useEffect(() => () => {
+    if (draftTimer.current) clearTimeout(draftTimer.current)
+    onDraftChange(inputRef.current?.value ?? '')
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const nearBottom = useRef(true)
   const [sending, setSending] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
@@ -187,22 +202,49 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
     if (draft) inputRef.current?.focus()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    const text = draft.trim()
+  function clearInput() {
+    const el = inputRef.current
+    if (el) el.value = ''
+    setHasText(false)
+    if (draftTimer.current) clearTimeout(draftTimer.current)
+    onDraftChange('')
+  }
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault()
+    const el = inputRef.current
+    const text = (el?.value ?? '').trim()
     if ((!text && !file) || sending) return
-    setSending(true)
+    // 보내는 즉시 입력창을 비움 → 다음 말을 바로 칠 수 있고, 늦게 비워지며 새로 친 글자가 지워지거나 밀리지 않음
+    justSent.current = { text, at: Date.now() }
+    clearInput()
     setError('')
+    if (document.activeElement !== el) el?.focus({ preventScroll: true })
+    if (!file) {
+      const res = await onSend(text, null)
+      if (res !== true) {
+        setError(res)
+        if (el && !el.value) {
+          el.value = text
+          setHasText(true)
+        }
+      }
+      return
+    }
+    const f = file
+    setSending(true)
     setProgress(0)
-    const res = await onSend(text, file, (r) => setProgress(Math.min(1, r)))
+    const res = await onSend(text, f, (r) => setProgress(Math.min(1, r)))
     setSending(false)
     setProgress(null)
-    const ok = res === true
-    if (ok) {
-      onDraftChange('')
-      setFile(null)
-      if (document.activeElement !== inputRef.current) inputRef.current?.focus({ preventScroll: true })
-    } else setError(res as string)
+    if (res === true) setFile(null)
+    else {
+      setError(res)
+      if (el && !el.value && text) {
+        el.value = text
+        setHasText(true)
+      }
+    }
   }
 
   // ---------- 채팅방 모양별 스타일 ----------
@@ -570,8 +612,40 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           {skin === 'sheet' && <span className="shrink-0 font-serif text-[13px] italic text-[#5f6368]">fx</span>}
           <input
             ref={inputRef}
-            value={draft}
-            onChange={(e) => onDraftChange(e.target.value)}
+            defaultValue={draft}
+            onInput={(e) => {
+              const el = e.currentTarget
+              // 한글 입력 중 보내면 마지막 글자가 입력창에 다시 남는 문제 정리
+              const js = justSent.current
+              if (js && Date.now() - js.at < 600 && el.value && el.value.length <= 2 && js.text.endsWith(el.value)) {
+                el.value = ''
+                justSent.current = null
+              }
+              setHasText(!!el.value.trim())
+              saveDraft(el.value)
+            }}
+            onCompositionStart={() => (composing.current = true)}
+            onCompositionEnd={() => {
+              composing.current = false
+              if (enterWhileComposing.current) {
+                enterWhileComposing.current = false
+                setTimeout(() => submit(), 0)
+              }
+            }}
+            onKeyDown={(e) => {
+              // PC 한글: 조합 중 Enter는 글자 확정 뒤에 보냄 (마지막 글자가 남거나 두 번 가는 문제 방지)
+              if (e.key === 'Enter' && (e.nativeEvent.isComposing || composing.current || e.keyCode === 229)) {
+                e.preventDefault()
+                enterWhileComposing.current = true
+                // 조합 끝 신호가 안 오는 브라우저 대비
+                setTimeout(() => {
+                  if (enterWhileComposing.current) {
+                    enterWhileComposing.current = false
+                    submit()
+                  }
+                }, 250)
+              }
+            }}
             maxLength={500}
             placeholder={file ? '사진과 함께 보낼 말 (선택)' : skin === 'sheet' ? '' : skin === 'mail' ? '답장 작성…' : '메시지 보내기'}
             enterKeyHint="send"
@@ -582,7 +656,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             ref={sendRef}
-            disabled={(!draft.trim() && !file) || sending}
+            disabled={(!hasText && !file) || sending}
             className={SK.send}
             aria-label="보내기"
           >
@@ -639,13 +713,26 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
               ✕ 닫기
             </button>
           </div>
-          <div onClick={() => setViewer(null)} className="grid min-h-0 flex-1 place-items-center p-4 pt-0">
+          <div className="relative min-h-0 flex-1">
             {isVideoPath(viewer.msg.image_path ?? '') ? (
-              <video src={viewer.url} controls autoPlay playsInline onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-2xl bg-black" />
+              <div onClick={() => setViewer(null)} className="absolute inset-0 flex items-center justify-center p-3">
+                <video
+                  src={viewer.url}
+                  controls
+                  autoPlay
+                  playsInline
+                  onClick={(e) => e.stopPropagation()}
+                  className="block rounded-xl bg-black object-contain"
+                  style={{ maxWidth: '100%', maxHeight: '100%' }}
+                />
+              </div>
             ) : (
-              <img src={viewer.url} alt="사진 크게 보기" className="max-h-full max-w-full rounded-2xl" />
+              <ZoomView src={viewer.url} onBackgroundTap={() => setViewer(null)} />
             )}
           </div>
+          {!isVideoPath(viewer.msg.image_path ?? '') && (
+            <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대 · PC는 휠·더블클릭</p>
+          )}
         </div>
       )}
     </div>

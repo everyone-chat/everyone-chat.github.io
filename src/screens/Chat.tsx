@@ -24,6 +24,8 @@ type Props = {
   peerReadId: number
   /** 채팅방 모양: 말풍선 / 표(엑셀 느낌) / 메일 */
   skin?: ChatSkin
+  /** 음성 통화 걸기 */
+  onCall?: () => void
 }
 
 const fmtTime = (iso: string) =>
@@ -62,7 +64,7 @@ const SKINS: Record<ChatSkin, { root: string; header: string; list: string; form
   },
 }
 
-export default function Chat({ me, profileMap, messages, peer, now, onBack, loading, draft, onDraftChange, onSend, onDelete, onClearAll, peerReadId, skin = 'bubble' }: Props) {
+export default function Chat({ me, profileMap, messages, peer, now, onBack, loading, draft, onDraftChange, onSend, onDelete, onClearAll, peerReadId, skin = 'bubble', onCall }: Props) {
   // 상대가 어디까지 읽었나: 읽음 기록 + 상대가 답장을 보냈으면 그 앞 메시지는 당연히 읽은 것
   let readUpTo = peerReadId
   for (const m of messages) if (m.user_id === peer.id && m.id > readUpTo) readUpTo = m.id
@@ -374,6 +376,11 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+        {onCall && (
+          <button onClick={onCall} className="squish grid h-9 w-9 place-items-center rounded-full bg-white text-base" aria-label="음성 통화" title="음성 통화">
+            📞
+          </button>
+        )}
         <button
           onClick={() => {
             setRevealAll(false)
@@ -426,6 +433,11 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {onCall && (
+              <button onClick={onCall} className="rounded px-2 py-1 text-[12px] text-[#5f6368] hover:bg-black/5">
+                {skin === 'sheet' ? '통화' : '전화'}
+              </button>
+            )}
             <button
               onClick={() => {
                 setRevealAll(false)

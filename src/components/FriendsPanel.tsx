@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Avatar from './Avatar'
+import { MemberNote, useMemberNotes } from './MemberNote'
 import type { Profile } from '../types'
 
 type Props = {
@@ -31,6 +32,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [showBanned, setShowBanned] = useState(false)
   const [bannedMsg, setBannedMsg] = useState('')
+  const memberNotes = useMemberNotes(me.is_admin)
 
   const ask = (id: string) => {
     if (confirmId === id) return true
@@ -176,12 +178,13 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
             </button>
           </form>
           <p className="mb-4 text-xs text-ink-soft">{inviteMsg || '새로 들어올 사람이 쓸 코드예요 (4~30자). 지금 코드는 보안상 표시하지 않아요.'}</p>
-          <p className="mb-4 text-xs leading-relaxed text-ink-soft">입장한 모든 멤버예요. 친구가 아니면 대화 내용은 볼 수 없어요.</p>
+          <p className="mb-4 text-xs leading-relaxed text-ink-soft">입장한 모든 멤버예요. 친구가 아니면 대화 내용은 볼 수 없어요. 📝 메모는 마스터만 볼 수 있어요 (본인도 못 봐요).</p>
           <ul className="flex flex-col gap-3">
             {allMembers
               .filter((m) => m.id !== me.id)
               .map((m) => (
-                <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2">
+                <li key={m.id} className="rounded-2xl bg-white/80 px-3 py-2">
+                  <div className="flex items-center gap-3">
                   <Avatar look={m.emoji} color={m.color} size={36} headOnly />
                   <span className="min-w-0 flex-1 truncate">
                     {m.is_admin && '👑 '}
@@ -199,6 +202,8 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
                       {confirmId === 'k' + m.id ? '정말 내보내기' : '내보내기'}
                     </button>
                   )}
+                  </div>
+                  <MemberNote id={m.id} note={memberNotes.notes[m.id] ?? ''} onSave={memberNotes.save} />
                 </li>
               ))}
           </ul>

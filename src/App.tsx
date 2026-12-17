@@ -11,6 +11,8 @@ import ViewSettings from './components/ViewSettings'
 import { FRAME_CLASS, useIdle, useSettings } from './settings'
 import { useViewportHeight } from './viewport'
 import { markDeviceActive } from './push'
+import { useCall } from './call/useCall'
+import CallScreen from './call/CallScreen'
 import BottomNav from './components/BottomNav'
 import Sky from './components/Sky'
 import { peerOf, roomOf, type Friendship, type Message, type Profile, type Tab } from './types'
@@ -205,6 +207,9 @@ export default function App() {
     () => (myId && activePeer ? messages.filter((m) => peerOf(m, myId) === activePeer).slice(-PER_ROOM) : []),
     [messages, myId, activePeer],
   )
+  // 1:1 음성 통화 (친구끼리만, 시크릿 모드 중엔 울리지 않음)
+  const call = useCall(myId, friends, secret)
+
   const unread = useMemo(() => {
     const u: Record<string, number> = {}
     if (!myId) return u
@@ -496,6 +501,7 @@ export default function App() {
   return (
     <>
     {secret && <SecretScreen onExit={() => setSecret(false)} />}
+    <CallScreen state={call.state} onAccept={call.accept} onDecline={call.decline} onHangup={call.hangup} onMute={call.toggleMute} />
     <div className={`fixed inset-x-0 top-0 mx-auto flex h-[var(--app-h,100dvh)] max-w-md flex-col bg-white shadow-[0_0_40px_rgba(120,110,170,0.15)] ${FRAME_CLASS[settings.size]}`}>
       <main className="min-h-0 flex-1">
         {tab === 'plaza' && (
@@ -526,6 +532,7 @@ export default function App() {
               onClearAll={clearConversation}
               peerReadId={reads[`${peerProfile.id}:${me.id}`] ?? 0}
               skin={settings.chatSkin}
+              onCall={() => call.start(peerProfile)}
             />
           ) : (
             <ChatList friends={friends} lastByPeer={lastByPeer} unread={unread} now={now} onOpen={openChat} onAddFriend={() => setTab('me')} />

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Avatar from './Avatar'
 import { MemberNote, useMemberNotes } from './MemberNote'
+import { useCallAccess } from '../call/access'
 import type { Profile } from '../types'
 
 type Props = {
@@ -33,6 +34,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
   const [showBanned, setShowBanned] = useState(false)
   const [bannedMsg, setBannedMsg] = useState('')
   const memberNotes = useMemberNotes(me.is_admin)
+  const callAccess = useCallAccess(me.is_admin)
 
   const ask = (id: string) => {
     if (confirmId === id) return true
@@ -178,7 +180,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
             </button>
           </form>
           <p className="mb-4 text-xs text-ink-soft">{inviteMsg || '새로 들어올 사람이 쓸 코드예요 (4~30자). 지금 코드는 보안상 표시하지 않아요.'}</p>
-          <p className="mb-4 text-xs leading-relaxed text-ink-soft">입장한 모든 멤버예요. 친구가 아니면 대화 내용은 볼 수 없어요. 📝 메모는 마스터만 볼 수 있어요 (본인도 못 봐요).</p>
+          <p className="mb-4 text-xs leading-relaxed text-ink-soft">입장한 모든 멤버예요. 친구가 아니면 대화 내용은 볼 수 없어요. 📝 메모는 마스터만 볼 수 있어요 (본인도 못 봐요). 📞 통화 ON인 멤버끼리(마스터 포함)만 음성 통화를 걸 수 있어요.</p>
           <ul className="flex flex-col gap-3">
             {allMembers
               .filter((m) => m.id !== me.id)
@@ -190,6 +192,16 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
                     {m.is_admin && '👑 '}
                     {m.nickname}
                   </span>
+                  {!m.is_admin && (
+                    <button
+                      onClick={() => callAccess.toggle(m.id, !callAccess.allowed.has(m.id))}
+                      aria-pressed={callAccess.allowed.has(m.id)}
+                      title="음성 통화 권한"
+                      className={`rounded-full px-3 py-1 text-xs ${callAccess.allowed.has(m.id) ? 'bg-accent text-white' : 'bg-white text-ink-soft'}`}
+                    >
+                      {callAccess.allowed.has(m.id) ? '📞 통화 ON' : '📞 통화 OFF'}
+                    </button>
+                  )}
                   {!m.is_admin && (
                     <button
                       onClick={async () => {

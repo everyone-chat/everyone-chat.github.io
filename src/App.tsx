@@ -12,6 +12,7 @@ import { FRAME_CLASS, useIdle, useSettings } from './settings'
 import { useViewportHeight } from './viewport'
 import { markDeviceActive } from './push'
 import { useCall } from './call/useCall'
+import { useCallAccess } from './call/access'
 import CallScreen from './call/CallScreen'
 import BottomNav from './components/BottomNav'
 import Sky from './components/Sky'
@@ -209,6 +210,8 @@ export default function App() {
   )
   // 1:1 음성 통화 (친구끼리만, 시크릿 모드 중엔 울리지 않음)
   const call = useCall(myId, friends, secret)
+  const callAccess = useCallAccess(!!myId)
+  const canCall = (p: Profile | null | undefined) => !!p && (p.is_admin || callAccess.allowed.has(p.id))
 
   const unread = useMemo(() => {
     const u: Record<string, number> = {}
@@ -532,7 +535,7 @@ export default function App() {
               onClearAll={clearConversation}
               peerReadId={reads[`${peerProfile.id}:${me.id}`] ?? 0}
               skin={settings.chatSkin}
-              onCall={() => call.start(peerProfile)}
+              onCall={canCall(me) && canCall(peerProfile) ? () => call.start(peerProfile) : undefined}
             />
           ) : (
             <ChatList friends={friends} lastByPeer={lastByPeer} unread={unread} now={now} onOpen={openChat} onAddFriend={() => setTab('me')} />

@@ -6,8 +6,15 @@ import { useEffect, useRef, useState } from 'react'
  * - PC: 마우스 휠로 확대/축소, 더블클릭, 확대 중엔 끌어서 이동
  * - 긴 사진도 잘리지 않게 화면 안에 전체가 들어오도록 맞춤
  */
-export default function ZoomView({ src, onBackgroundTap }: { src: string; onBackgroundTap: () => void }) {
+export default function ZoomView({ src, onBackgroundTap, onLongPress }: { src: string; onBackgroundTap: () => void; onLongPress?: () => void }) {
   const box = useRef<HTMLDivElement>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
+  // 꾹 누르기(0.5초) 후 손을 떼는 순간 onLongPress (복사는 손 뗄 때 해야 브라우저가 허락함)
+  const hold = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false })
+  const stopHold = () => {
+    if (hold.current.timer) clearTimeout(hold.current.timer)
+    hold.current.timer = null
+  }
   const [t, setT] = useState({ s: 1, x: 0, y: 0 })
   const tr = useRef(t)
   tr.current = t
@@ -50,8 +57,19 @@ export default function ZoomView({ src, onBackgroundTap }: { src: string; onBack
       const [a, b] = [...pts.current.values()]
       pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), s: tr.current.s, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, x: tr.current.x, y: tr.current.y }
       drag.current = null
+      stopHold()
+      hold.current.fired = false
     } else {
       drag.current = { x: e.clientX, y: e.clientY, ox: tr.current.x, oy: tr.current.y, moved: false }
+      hold.current.fired = false
+      stopHold()
+      if (onLongPress && e.pointerType !== 'mouse') {
+        hold.current.timer = window.setTimeout(() => {
+          hold.current.timer = null
+          hold.current.fired = true
+          navigator.vibrate?.(15)
+        }, 500)
+      }
     }
   }
   function move(e: React.PointerEvent) {
@@ -71,10 +89,22 @@ export default function ZoomView({ src, onBackgroundTap }: { src: string; onBack
     }
     const g = drag.current
     if (!g) return
-    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 6) g.moved = true
+    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 6) {
+      g.moved = true
+      stopHold()
+    }
     if (tr.current.s > 1) setT((p) => ({ ...p, x: g.ox + e.clientX - g.x, y: g.oy + e.clientY - g.y }))
   }
   function up(e: React.PointerEvent) {
+    stopHold()
+    if (hold.current.fired && e.type === 'pointerup' && pts.current.size <= 1) {
+      hold.current.fired = false
+      pts.current.delete(e.pointerId)
+      drag.current = null
+      onLongPress?.()
+      return
+    }
+    hold.current.fired = false
     pts.current.delete(e.pointerId)
     if (pts.current.size < 2) pinch.current = null
     const g = drag.current
@@ -89,7 +119,8 @@ export default function ZoomView({ src, onBackgroundTap }: { src: string; onBack
       return
     }
     lastTap.current = now
-    const onImg = (e.target as HTMLElement).tagName === 'IMG'
+    const r = imgRef.current?.getBoundingClientRect()
+    const onImg = !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
     if (!onImg && tr.current.s === 1) setTimeout(() => lastTap.current && onBackgroundTap(), 300)
   }
 
@@ -105,6 +136,7 @@ export default function ZoomView({ src, onBackgroundTap }: { src: string; onBack
       style={{ cursor: t.s > 1 ? 'grab' : 'zoom-in' }}
     >
       <img
+        ref={imgRef}
         src={src}
         alt="사진 크게 보기"
         draggable={false}

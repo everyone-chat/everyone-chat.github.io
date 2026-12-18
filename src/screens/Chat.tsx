@@ -116,8 +116,8 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
     pressTimer.current = null
     pressStart.current = null
   }
-  const pressProps = (id: number, can: boolean) =>
-    can
+  const pressProps = (id: number, can: boolean, onHoldRelease?: () => void) =>
+    can || onHoldRelease
       ? {
           onPointerDown: (e: React.PointerEvent) => {
             longPressed.current = false
@@ -126,20 +126,24 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
             pressTimer.current = window.setTimeout(() => {
               longPressed.current = true
               navigator.vibrate?.(15)
-              setMenuId(id)
+              if (can) setMenuId(id)
             }, 500)
           },
           onPointerMove: (e: React.PointerEvent) => {
             const p = pressStart.current
             if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress()
           },
-          onPointerUp: cancelPress,
+          onPointerUp: () => {
+            // 꾹 눌렀다 떼는 순간 복사 (브라우저는 손 뗄 때만 클립보드 쓰기를 허락함)
+            if (longPressed.current && onHoldRelease) onHoldRelease()
+            cancelPress()
+          },
           onPointerCancel: cancelPress,
           onPointerLeave: cancelPress,
           // PC: 오른쪽 클릭으로도 삭제 메뉴
           onContextMenu: (e: React.MouseEvent) => {
             e.preventDefault()
-            if ((e.nativeEvent as PointerEvent).pointerType !== 'touch' && !longPressed.current) setMenuId(id)
+            if ((e.nativeEvent as PointerEvent).pointerType !== 'touch' && !longPressed.current && can) setMenuId(id)
           },
           onClickCapture: (e: React.MouseEvent) => {
             if (longPressed.current) {
@@ -582,7 +586,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                   {!mine && !grouped && <span className="mb-1 ml-1 text-xs text-ink-soft">{author?.nickname ?? '(알 수 없음)'}</span>}
                   <div className={`flex items-end gap-1.5 ${mine ? 'flex-row-reverse' : ''}`}>
                     <div
-                      {...pressProps(m.id, mine || me.is_admin || isImagePath(m.image_path ?? ''))}
+                      {...pressProps(m.id, mine || me.is_admin, isImagePath(m.image_path ?? '') ? () => copyPhoto(m.image_path!) : undefined)}
                       onClick={(e) => {
                         // PC: 클릭으로 메뉴, 휴대폰: 꾹 누르기로 메뉴
                         if ((mine || me.is_admin) && (e.nativeEvent as PointerEvent).pointerType !== 'touch') setMenuId(menuId === m.id ? null : m.id)
@@ -616,17 +620,6 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                   </div>
                   {menuId === m.id && (
                     <div className="flex gap-1.5">
-                    {isImagePath(m.image_path ?? '') && (
-                      <button
-                        onClick={() => {
-                          copyPhoto(m.image_path!)
-                          setMenuId(null)
-                        }}
-                        className="pop mt-1 rounded-full bg-white px-3 py-1 text-xs text-ink shadow-sm"
-                      >
-                        📋 사진 복사
-                      </button>
-                    )}
                     {(mine || me.is_admin) && (
                     <button
                       onClick={async () => {
@@ -813,11 +806,6 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
       {viewer && (
         <div className="fade-in fixed inset-0 z-50 flex flex-col bg-[#2A2433]/90">
           <div className="flex items-center justify-end gap-2 p-3">
-            {isImagePath(viewer.msg.image_path ?? '') && (
-              <button onClick={() => copyPhoto(viewer.msg.image_path!)} className="squish mr-auto rounded-full bg-white px-4 py-2 text-sm text-ink">
-                📋 복사
-              </button>
-            )}
             {canDelete(viewer.msg) && (
               <button
                 onClick={async () => {
@@ -854,11 +842,11 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                 />
               </div>
             ) : (
-              <ZoomView src={viewer.url} onBackgroundTap={() => setViewer(null)} />
+              <ZoomView src={viewer.url} onBackgroundTap={() => setViewer(null)} onLongPress={() => copyPhoto(viewer.msg.image_path!)} />
             )}
           </div>
           {!isVideoPath(viewer.msg.image_path ?? '') && (
-            <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대 · 위 📋 복사로 사진 복사</p>
+            <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대 · 꾹 누르면 복사</p>
           )}
         </div>
       )}

@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar'
 import ChatImage, { GalleryThumb } from '../components/ChatImage'
 import ZoomView from '../components/ZoomView'
 import { LinkSheet, LinkText } from '../components/LinkText'
-import { MAX_FILE_MB, MAX_VIDEO_MB, fileKind, fileSizeText, imageUrl, isAudioPath, isMediaPath, isVideoFile, isVideoPath } from '../images'
+import { MAX_FILE_MB, MAX_VIDEO_MB, copyImage, fileKind, fileSizeText, imageUrl, isAudioPath, isImagePath, isMediaPath, isVideoFile, isVideoPath } from '../images'
 import FileCard, { fileIcon } from '../components/FileCard'
 import FileViewer from '../components/FileViewer'
 import type { ChatSkin } from '../settings'
@@ -87,6 +87,12 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
   const docRef = useRef<HTMLInputElement>(null)
   const [fileView, setFileView] = useState<{ path: string; name: string } | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
+  async function copyPhoto(path: string) {
+    const ok = await copyImage(path)
+    setNotice(ok ? '📋 사진을 복사했어요. 붙여넣기로 쓸 수 있어요.' : '이 브라우저는 사진 복사를 지원하지 않아요.')
+    window.setTimeout(() => setNotice(''), 2500)
+  }
   const [attachMenu, setAttachMenu] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   /** 보낼 파일 고르기 (사진·동영상·파일 공통 검사) */
@@ -576,7 +582,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                   {!mine && !grouped && <span className="mb-1 ml-1 text-xs text-ink-soft">{author?.nickname ?? '(알 수 없음)'}</span>}
                   <div className={`flex items-end gap-1.5 ${mine ? 'flex-row-reverse' : ''}`}>
                     <div
-                      {...pressProps(m.id, mine || me.is_admin)}
+                      {...pressProps(m.id, mine || me.is_admin || isImagePath(m.image_path ?? ''))}
                       onClick={(e) => {
                         // PC: 클릭으로 메뉴, 휴대폰: 꾹 누르기로 메뉴
                         if ((mine || me.is_admin) && (e.nativeEvent as PointerEvent).pointerType !== 'touch') setMenuId(menuId === m.id ? null : m.id)
@@ -610,6 +616,18 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                   </div>
                   {menuId === m.id && (
                     <div className="flex gap-1.5">
+                    {isImagePath(m.image_path ?? '') && (
+                      <button
+                        onClick={() => {
+                          copyPhoto(m.image_path!)
+                          setMenuId(null)
+                        }}
+                        className="pop mt-1 rounded-full bg-white px-3 py-1 text-xs text-ink shadow-sm"
+                      >
+                        📋 사진 복사
+                      </button>
+                    )}
+                    {(mine || me.is_admin) && (
                     <button
                       onClick={async () => {
                         const ok = await onDelete(m.id)
@@ -620,6 +638,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                     >
                       🗑 {m.image_path && !m.content ? (isMediaPath(m.image_path) ? '사진' : '파일') : '메시지'} 삭제{!mine && ' (마스터)'}
                     </button>
+                    )}
                     <button onClick={() => setMenuId(null)} className="pop mt-1 rounded-full bg-white px-3 py-1 text-xs text-ink-soft shadow-sm">
                       취소
                     </button>
@@ -794,6 +813,11 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
       {viewer && (
         <div className="fade-in fixed inset-0 z-50 flex flex-col bg-[#2A2433]/90">
           <div className="flex items-center justify-end gap-2 p-3">
+            {isImagePath(viewer.msg.image_path ?? '') && (
+              <button onClick={() => copyPhoto(viewer.msg.image_path!)} className="squish mr-auto rounded-full bg-white px-4 py-2 text-sm text-ink">
+                📋 복사
+              </button>
+            )}
             {canDelete(viewer.msg) && (
               <button
                 onClick={async () => {
@@ -834,8 +858,13 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
             )}
           </div>
           {!isVideoPath(viewer.msg.image_path ?? '') && (
-            <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대 · PC는 휠·더블클릭</p>
+            <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대 · 위 📋 복사로 사진 복사</p>
           )}
+        </div>
+      )}
+      {notice && (
+        <div className="pointer-events-none fixed inset-x-0 top-16 z-[70] flex justify-center px-4">
+          <span className="fade-in rounded-full bg-[#2B2740]/90 px-4 py-2 text-xs text-[#ffffff] shadow-lg">{notice}</span>
         </div>
       )}
       {fileView && <FileViewer path={fileView.path} name={fileView.name} onClose={() => setFileView(null)} />}

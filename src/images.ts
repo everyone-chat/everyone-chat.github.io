@@ -271,3 +271,36 @@ export function sweepDeletedImages() {
   })()
   return sweeping
 }
+
+/** 사진을 클립보드에 복사 (붙여넣기용, 파일로 저장되지 않음). 탭한 순간에 바로 불러야 함 */
+export async function copyImage(path: string): Promise<boolean> {
+  const CI = (window as unknown as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem
+  if (!CI || !navigator.clipboard?.write) return false
+  const png = (async () => {
+    const url = await imageUrl(path)
+    if (!url) throw new Error('no_url')
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.src = url
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.naturalWidth
+    c.height = img.naturalHeight
+    c.getContext('2d')!.drawImage(img, 0, 0)
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'))
+    if (!b) throw new Error('png')
+    return b
+  })()
+  try {
+    await navigator.clipboard.write([new CI({ 'image/png': png })])
+    return true
+  } catch {
+    // 일부 브라우저는 Promise를 못 받음 → 다 만든 뒤 한 번 더
+    try {
+      await navigator.clipboard.write([new CI({ 'image/png': await png })])
+      return true
+    } catch {
+      return false
+    }
+  }
+}

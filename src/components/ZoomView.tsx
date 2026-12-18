@@ -100,14 +100,16 @@ export default function ZoomView({ src, onBackgroundTap }: { src: string; onBack
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      className="absolute inset-0 flex touch-none select-none items-center justify-center overflow-hidden"
+      onContextMenu={(e) => e.preventDefault()}
+      className="no-callout absolute inset-0 flex touch-none select-none items-center justify-center overflow-hidden"
       style={{ cursor: t.s > 1 ? 'grab' : 'zoom-in' }}
     >
       <img
         src={src}
         alt="사진 크게 보기"
         draggable={false}
-        className="block rounded-xl object-contain"
+        onContextMenu={(e) => e.preventDefault()}
+        className="no-callout pointer-events-none block rounded-xl object-contain"
         style={{
           maxWidth: 'calc(100% - 24px)',
           maxHeight: 'calc(100% - 24px)',

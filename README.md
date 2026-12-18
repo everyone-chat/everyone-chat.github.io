@@ -188,7 +188,7 @@ update private.settings set value = '새-코드' where key = 'invite_code';
 
 ## 파일 보내기 (음성·문서 등)
 - 채팅창 ＋ → "📎 파일". PC는 끌어다 놓기·붙여넣기도 가능. 최대 300MB.
-- 음성(mp3·m4a·wav·ogg 등)은 채팅에서 바로 재생, 그 밖의 파일은 ⬇ 받기(원래 이름으로 다운로드).
+- 음성(mp3·m4a·wav·ogg 등)은 채팅에서 바로 재생, PDF·텍스트는 앱 안에서 열어보기. 주고받은 사진·동영상·음성·파일은 모두 내려받기 막음(다운로드 버튼·길게 눌러 저장·오른쪽 클릭 저장 차단).
 - DB: `supabase/017_files.sql` (messages.file_name, file_size). Worker는 일반 파일을 application/octet-stream + 다운로드로만 내려줌.
 
 ## 자동 업데이트

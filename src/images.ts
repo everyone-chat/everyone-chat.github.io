@@ -84,17 +84,16 @@ export async function signedUrl(path: string, name?: string) {
   const u = (await s.json()).url as string
   return name ? `${u}&dl=${encodeURIComponent(name)}` : u
 }
-/** 파일 내려받기: 화면 이동 없이 다운로드 시작 */
-export async function downloadFile(path: string, name: string) {
-  const u = await signedUrl(path, name || 'file')
-  if (!u) return false
-  const a = document.createElement('a')
-  a.href = u
-  a.rel = 'noopener'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  return true
+/** 파일 내용을 이 기기 메모리로만 받기 (앱 안에서 보기용, 저장 안 함) */
+export async function fetchFileBytes(path: string): Promise<ArrayBuffer | null> {
+  if (!MEDIA_URL) return null
+  try {
+    const r = await fetch(`${MEDIA_URL}/${path}`, { headers: { Authorization: `Bearer ${await token()}` } })
+    if (!r.ok) return null
+    return await r.arrayBuffer()
+  } catch {
+    return null
+  }
 }
 export const isVideoFile = (f: File) => f.type.startsWith('video/') || (!f.type.startsWith('image/') && !!videoType(f))
 const isR2 = (path: string) => path.includes('/r2/')

@@ -38,7 +38,7 @@ export default function ChatImage({ path, onOpen }: { path: string; onOpen: (url
       {isVideoPath(path) ? (
         <video src={`${url}#t=0.5`} preload="metadata" muted playsInline className="pointer-events-none block h-40 w-48 scale-110 bg-[#4A4560] object-cover blur-xl" />
       ) : (
-        <img src={url} alt="" loading="lazy" draggable={false} className="block h-40 w-48 scale-110 object-cover blur-xl" />
+        <img src={url} alt="" loading="lazy" draggable={false} className="pointer-events-none block h-40 w-48 scale-110 object-cover blur-xl" />
       )}
       <span className="absolute inset-0 grid place-items-center bg-white/25">
         <span className="rounded-full bg-white/90 px-3 py-1.5 text-xs text-ink shadow-sm">{isVideoPath(path) ? '▶ 동영상 · 눌러서 보기' : '🙈 눌러서 보기'}</span>
@@ -55,7 +55,8 @@ export function GalleryThumb({ path, onOpen, reveal }: { path: string; onOpen: (
       type="button"
       disabled={!url}
       onClick={() => url && onOpen(url)}
-      className="relative aspect-square overflow-hidden rounded-xl bg-white/70"
+      onContextMenu={(e) => e.preventDefault()}
+      className="no-callout relative aspect-square overflow-hidden rounded-xl bg-white/70"
       aria-label="사진 크게 보기"
     >
       {failed ? (
@@ -65,7 +66,7 @@ export function GalleryThumb({ path, onOpen, reveal }: { path: string; onOpen: (
           {isVideoPath(path) ? (
             <video src={`${url}#t=0.5`} preload="metadata" muted playsInline className={`pointer-events-none h-full w-full bg-[#4A4560] object-cover ${reveal ? '' : 'scale-110 blur-lg'}`} />
           ) : (
-            <img src={url} alt="" loading="lazy" draggable={false} className={`h-full w-full object-cover ${reveal ? '' : 'scale-110 blur-lg'}`} />
+            <img src={url} alt="" loading="lazy" draggable={false} className={`pointer-events-none h-full w-full object-cover ${reveal ? '' : 'scale-110 blur-lg'}`} />
           )}
           {isVideoPath(path) && <span className="absolute bottom-1 right-1 rounded-full bg-black/50 px-1.5 text-[10px] text-white">▶</span>}
         </>

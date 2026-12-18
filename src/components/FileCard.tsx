@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { downloadFile, fileSizeText, imageUrl, isAudioPath } from '../images'
+import { fileSizeText, imageUrl, isAudioPath } from '../images'
+import { canPreview } from './FileViewer'
 
 const ICON: [RegExp, string][] = [
   [/\.(pdf)$/i, '📕'],
@@ -11,8 +12,8 @@ const ICON: [RegExp, string][] = [
 ]
 export const fileIcon = (name: string) => ICON.find(([re]) => re.test(name))?.[1] ?? '📄'
 
-/** 채팅 속 파일: 음성은 그 자리에서 재생, 나머지는 눌러서 내려받기 */
-export default function FileCard({ path, name, size, mine }: { path: string; name: string; size?: number | null; mine: boolean }) {
+/** 채팅 속 파일: 음성은 그 자리에서 재생, PDF·텍스트는 앱 안에서 보기 (내려받기는 막음) */
+export default function FileCard({ path, name, size, mine, onOpen }: { path: string; name: string; size?: number | null; mine: boolean; onOpen: () => void }) {
   const [audio, setAudio] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -27,12 +28,9 @@ export default function FileCard({ path, name, size, mine }: { path: string; nam
     if (u) setAudio(u)
     else setErr('불러올 수 없어요')
   }
-  async function save(e: React.MouseEvent) {
+  function open(e: React.MouseEvent) {
     e.stopPropagation()
-    setBusy(true)
-    const ok = await downloadFile(path, label)
-    setBusy(false)
-    if (!ok) setErr('받을 수 없어요')
+    onOpen()
   }
 
   return (
@@ -45,7 +43,15 @@ export default function FileCard({ path, name, size, mine }: { path: string; nam
         </span>
       </div>
       {audio ? (
-        <audio src={audio} controls autoPlay className="mt-2 h-9 w-full" onClick={(e) => e.stopPropagation()} />
+        <audio
+          src={audio}
+          controls
+          autoPlay
+          controlsList="nodownload noplaybackrate noremoteplayback"
+          onContextMenu={(e) => e.preventDefault()}
+          className="mt-2 h-9 w-full"
+          onClick={(e) => e.stopPropagation()}
+        />
       ) : (
         <div className="mt-2 flex gap-1.5">
           {audioFile && (
@@ -53,9 +59,11 @@ export default function FileCard({ path, name, size, mine }: { path: string; nam
               ▶ 듣기
             </button>
           )}
-          <button type="button" disabled={busy} onClick={save} className="squish flex-1 rounded-full bg-[#F3EEFF] px-3 py-1.5 text-xs text-ink disabled:opacity-60">
-            {busy ? '…' : '⬇ 받기'}
-          </button>
+          {!audioFile && (
+            <button type="button" onClick={open} className="squish flex-1 rounded-full bg-[#F3EEFF] px-3 py-1.5 text-xs text-ink">
+              {canPreview(label) ? '👀 열어보기' : '👀 보기'}
+            </button>
+          )}
         </div>
       )}
     </div>

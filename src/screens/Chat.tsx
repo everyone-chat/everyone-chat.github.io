@@ -3,8 +3,9 @@ import Avatar from '../components/Avatar'
 import ChatImage, { GalleryThumb } from '../components/ChatImage'
 import ZoomView from '../components/ZoomView'
 import { LinkSheet, LinkText } from '../components/LinkText'
-import { MAX_FILE_MB, MAX_VIDEO_MB, downloadFile, fileKind, fileSizeText, imageUrl, isAudioPath, isMediaPath, isVideoFile, isVideoPath } from '../images'
+import { MAX_FILE_MB, MAX_VIDEO_MB, fileKind, fileSizeText, imageUrl, isAudioPath, isMediaPath, isVideoFile, isVideoPath } from '../images'
 import FileCard, { fileIcon } from '../components/FileCard'
+import FileViewer from '../components/FileViewer'
 import type { ChatSkin } from '../settings'
 import { isOnline, type Message, type Profile } from '../types'
 
@@ -84,6 +85,8 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
   const [confirmClear, setConfirmClear] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const docRef = useRef<HTMLInputElement>(null)
+  const [fileView, setFileView] = useState<{ path: string; name: string } | null>(null)
+  const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [attachMenu, setAttachMenu] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   /** 보낼 파일 고르기 (사진·동영상·파일 공통 검사) */
@@ -281,7 +284,11 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
     const openMedia = async () => {
       if (!m.image_path) return
       if (!isMediaPath(m.image_path)) {
-        if (!(await downloadFile(m.image_path, m.file_name || 'file'))) setError('파일을 받을 수 없어요.')
+        if (isAudioPath(m.image_path)) {
+          const u = await imageUrl(m.image_path)
+          if (u) setAudioUrl(u)
+          else setError('파일을 불러올 수 없어요.')
+        } else setFileView({ path: m.image_path, name: m.file_name || '파일' })
         return
       }
       const url = await imageUrl(m.image_path)
@@ -374,7 +381,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
               }}
               className="ml-9 mt-1.5 inline-flex items-center gap-1 rounded border border-[#dadce0] px-2 py-1 text-[12px] text-[#3c4043]"
             >
-              📎 {media?.includes(':') ? `${media} 받기` : `첨부${media} 열기`}
+              📎 {media?.includes(':') ? `${media} 열기` : `첨부${media} 열기`}
             </button>
           )}
           <div className="mt-1 flex items-center justify-end">
@@ -580,7 +587,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                       (isMediaPath(m.image_path) ? (
                         <ChatImage path={m.image_path} onOpen={(url) => { setConfirmDel(false); setViewer({ url, msg: m }) }} />
                       ) : (
-                        <FileCard path={m.image_path} name={m.file_name ?? ''} size={m.file_size} mine={mine} />
+                        <FileCard path={m.image_path} name={m.file_name ?? ''} size={m.file_size} mine={mine} onOpen={() => setFileView({ path: m.image_path!, name: m.file_name || '파일' })} />
                       ))}
                     {m.content && (
                     <p
@@ -813,6 +820,10 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                   controls
                   autoPlay
                   playsInline
+                  controlsList="nodownload noplaybackrate noremoteplayback"
+                  disablePictureInPicture
+                  disableRemotePlayback
+                  onContextMenu={(e) => e.preventDefault()}
                   onClick={(e) => e.stopPropagation()}
                   className="block rounded-xl bg-black object-contain"
                   style={{ maxWidth: '100%', maxHeight: '100%' }}
@@ -825,6 +836,13 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           {!isVideoPath(viewer.msg.image_path ?? '') && (
             <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대 · PC는 휠·더블클릭</p>
           )}
+        </div>
+      )}
+      {fileView && <FileViewer path={fileView.path} name={fileView.name} onClose={() => setFileView(null)} />}
+      {audioUrl && (
+        <div className="fixed inset-x-3 bottom-24 z-[56] flex items-center gap-2 rounded-2xl bg-white p-2 shadow-lg" onContextMenu={(e) => e.preventDefault()}>
+          <audio src={audioUrl} controls autoPlay controlsList="nodownload noplaybackrate noremoteplayback" className="h-9 min-w-0 flex-1" />
+          <button onClick={() => setAudioUrl(null)} className="rounded-full bg-[#F3EEFF] px-3 py-1.5 text-xs">닫기</button>
         </div>
       )}
     </div>

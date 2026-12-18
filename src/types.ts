@@ -18,6 +18,8 @@ export type Message = {
   user_id: string
   content: string
   image_path: string | null
+  file_name?: string | null
+  file_size?: number | null
   room_a: string
   room_b: string
   created_at: string

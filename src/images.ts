@@ -40,18 +40,75 @@ export function videoType(f: File): string | null {
   return null
 }
 export const isVideoPath = (path: string) => /\.(mp4|mov|webm|3gp)$/i.test(path)
+export const isImagePath = (path: string) => /\.(jpg|png|webp|gif)$/i.test(path)
+/** 사진·동영상(흐리게 가려서 보여주는 것)인지, 그 밖의 파일인지 */
+export const isMediaPath = (path: string) => isImagePath(path) || isVideoPath(path)
+
+// ---------- 음성·일반 파일 ----------
+export const MAX_FILE_MB = 300
+const AUDIO_TYPE: Record<string, string> = {
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', weba: 'audio/webm', flac: 'audio/flac',
+}
+export const isAudioPath = (path: string) => !!AUDIO_TYPE[(path.split('.').pop() || '').toLowerCase()]
+const MEDIA_EXT = new Set(['jpg', 'png', 'webp', 'gif', 'mp4', 'mov', 'webm', '3gp'])
+function fileExt(name: string) {
+  const e = (name.includes('.') ? name.split('.').pop() || '' : '').toLowerCase()
+  if (!/^[a-z0-9]{1,8}$/.test(e) || MEDIA_EXT.has(e)) return 'bin'
+  return e
+}
+/** 사진·동영상으로 보낼 파일인지 (아니면 '파일'로 보냄) */
+export function fileKind(f: File): 'image' | 'video' | 'file' {
+  if (isVideoFile(f) && videoType(f)) return 'video'
+  if (/^image\/(jpeg|png|webp|gif|bmp|heic|heif|avif)$/.test(f.type)) return 'image'
+  return 'file'
+}
+export function fileSizeText(n: number | null | undefined) {
+  if (!n) return ''
+  if (n < 1024) return `${n}B`
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)}KB`
+  return `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)}MB`
+}
+/** 음성·일반 파일 올리기 (R2, 최대 300MB) */
+export async function uploadFile(userId: string, file: File, onProgress?: Progress): Promise<string> {
+  if (!MEDIA_URL) throw new Error('no_storage')
+  if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Error('too_big')
+  if (!file.size) throw new Error('empty')
+  const ext = fileExt(file.name)
+  return putR2(userId, file, ext, AUDIO_TYPE[ext] || 'application/octet-stream', onProgress)
+}
+/** 서명 주소 (10분). name을 주면 그 이름으로 다운로드 */
+export async function signedUrl(path: string, name?: string) {
+  if (!MEDIA_URL) return null
+  const s = await fetch(`${MEDIA_URL}/${path}?sign`, { method: 'POST', headers: { Authorization: `Bearer ${await token()}` } })
+  if (!s.ok) return null
+  const u = (await s.json()).url as string
+  return name ? `${u}&dl=${encodeURIComponent(name)}` : u
+}
+/** 파일 내려받기: 화면 이동 없이 다운로드 시작 */
+export async function downloadFile(path: string, name: string) {
+  const u = await signedUrl(path, name || 'file')
+  if (!u) return false
+  const a = document.createElement('a')
+  a.href = u
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  return true
+}
 export const isVideoFile = (f: File) => f.type.startsWith('video/') || (!f.type.startsWith('image/') && !!videoType(f))
 const isR2 = (path: string) => path.includes('/r2/')
 export type Progress = (ratio: number) => void
 
 /** 올리기 실패 이유를 사람 말로 */
-export function uploadErrorText(err: unknown, video: boolean): string {
+export function uploadErrorText(err: unknown, kind: 'image' | 'video' | 'file'): string {
   const m = String((err as Error)?.message || err)
-  const what = video ? '동영상' : '사진'
-  if (/too_big|_413/.test(m)) return `${what}이 너무 커요. (동영상은 ${MAX_VIDEO_MB}MB까지)`
+  const what = kind === 'video' ? '동영상' : kind === 'file' ? '파일' : '사진'
+  if (/empty/.test(m)) return '빈 파일은 보낼 수 없어요.'
+  if (/too_big|_413/.test(m)) return kind === 'file' ? `파일은 ${MAX_FILE_MB}MB까지 보낼 수 있어요.` : `${what}이 너무 커요. (동영상은 ${MAX_VIDEO_MB}MB까지)`
   if (/video_type|_415/.test(m)) return 'mp4·mov·webm 동영상만 보낼 수 있어요.'
   if (/_401/.test(m)) return '로그인이 만료됐어요. 새로고침 후 다시 보내 주세요.'
-  if (/network|timeout|Failed to fetch/i.test(m)) return `인터넷 연결이 끊겨서 ${what}을 못 올렸어요. 와이파이에서 다시 시도해 보세요.`
+  if (/network|timeout|Failed to fetch/i.test(m)) return `인터넷 연결이 끊겨서 ${what}${kind === 'file' ? '을' : '을'} 못 올렸어요. 와이파이에서 다시 시도해 보세요.`
   return `${what} 전송에 실패했어요. 다시 시도해 주세요.`
 }
 
@@ -163,7 +220,7 @@ const urlCache = new Map<string, Promise<string | null>>()
 const urlTime = new Map<string, number>()
 export function imageUrl(path: string) {
   // Supabase 임시 주소는 10분짜리라 8분 지나면 새로 받음
-  if ((!isR2(path) || isVideoPath(path)) && Date.now() - (urlTime.get(path) ?? 0) > 8 * 60_000) urlCache.delete(path)
+  if ((!isR2(path) || isVideoPath(path) || isAudioPath(path)) && Date.now() - (urlTime.get(path) ?? 0) > 8 * 60_000) urlCache.delete(path)
   let p = urlCache.get(path)
   if (!p) {
     p = isR2(path)
@@ -171,11 +228,7 @@ export function imageUrl(path: string) {
         (async () => {
           if (!MEDIA_URL) return null
           // 동영상: 10분짜리 서명 주소로 바로 스트리밍 (전체를 내려받지 않음)
-          if (isVideoPath(path)) {
-            const s = await fetch(`${MEDIA_URL}/${path}?sign`, { method: 'POST', headers: { Authorization: `Bearer ${await token()}` } })
-            if (!s.ok) return null
-            return (await s.json()).url as string
-          }
+          if (isVideoPath(path) || isAudioPath(path)) return signedUrl(path)
           const r = await fetch(`${MEDIA_URL}/${path}`, { headers: { Authorization: `Bearer ${await token()}` } })
           if (!r.ok) return null
           return URL.createObjectURL(await r.blob())

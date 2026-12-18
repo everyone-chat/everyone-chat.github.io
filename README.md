@@ -185,3 +185,11 @@ update private.settings set value = '새-코드' where key = 'invite_code';
 - 통화 권한: 마스터가 [나 → 멤버 관리]에서 멤버별 `📞 통화 ON/OFF`로 지정. 마스터는 항상 가능하고, 둘 다 권한이 있을 때만 걸 수 있어요 (서버에서도 막음).
 - 멤버 메모: [나 → 멤버 관리] 각 멤버 아래 📝. 마스터만 보고 쓸 수 있어요.
 - DB: `supabase/015_calls_notes.sql`, `supabase/016_call_access.sql`
+
+## 파일 보내기 (음성·문서 등)
+- 채팅창 ＋ → "📎 파일". PC는 끌어다 놓기·붙여넣기도 가능. 최대 300MB.
+- 음성(mp3·m4a·wav·ogg 등)은 채팅에서 바로 재생, 그 밖의 파일은 ⬇ 받기(원래 이름으로 다운로드).
+- DB: `supabase/017_files.sql` (messages.file_name, file_size). Worker는 일반 파일을 application/octet-stream + 다운로드로만 내려줌.
+
+## 자동 업데이트
+- 새 버전이 배포되면 앱을 다시 볼 때(또는 5분마다) 자동 새로고침. 통화 중·입력 중엔 미룸.

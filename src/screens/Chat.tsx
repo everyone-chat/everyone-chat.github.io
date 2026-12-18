@@ -3,7 +3,8 @@ import Avatar from '../components/Avatar'
 import ChatImage, { GalleryThumb } from '../components/ChatImage'
 import ZoomView from '../components/ZoomView'
 import { LinkSheet, LinkText } from '../components/LinkText'
-import { MAX_VIDEO_MB, imageUrl, isVideoFile, isVideoPath, videoType } from '../images'
+import { MAX_FILE_MB, MAX_VIDEO_MB, downloadFile, fileKind, fileSizeText, imageUrl, isAudioPath, isMediaPath, isVideoFile, isVideoPath } from '../images'
+import FileCard, { fileIcon } from '../components/FileCard'
 import type { ChatSkin } from '../settings'
 import { isOnline, type Message, type Profile } from '../types'
 
@@ -82,6 +83,21 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
   const [revealAll, setRevealAll] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const docRef = useRef<HTMLInputElement>(null)
+  const [attachMenu, setAttachMenu] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  /** 보낼 파일 고르기 (사진·동영상·파일 공통 검사) */
+  function pick(f: File | null) {
+    if (!f) return
+    const kind = fileKind(f)
+    if (kind === 'video' && f.size > MAX_VIDEO_MB * 1024 * 1024)
+      return setError(`동영상은 ${MAX_VIDEO_MB}MB까지 보낼 수 있어요. (지금 ${Math.round(f.size / 1024 / 1024)}MB)`)
+    if (kind === 'file' && f.size > MAX_FILE_MB * 1024 * 1024)
+      return setError(`파일은 ${MAX_FILE_MB}MB까지 보낼 수 있어요. (지금 ${Math.round(f.size / 1024 / 1024)}MB)`)
+    if (!f.size) return setError('빈 파일은 보낼 수 없어요.')
+    setError('')
+    setFile(f)
+  }
   // 꾹 누르기(0.5초) → 삭제 메뉴. 꾹 누른 직후의 클릭(사진 크게 보기 등)은 무시
   const pressTimer = useRef<number | null>(null)
   const pressStart = useRef<{ x: number; y: number } | null>(null)
@@ -127,22 +143,23 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
       : {}
 
   useEffect(() => {
-    if (!file) return setPreview(null)
+    if (!file || fileKind(file) === 'file') return setPreview(null)
     const u = URL.createObjectURL(file)
     setPreview(u)
     return () => URL.revokeObjectURL(u)
   }, [file])
-  const photos = messages.filter((m) => m.image_path)
+  const photos = messages.filter((m) => m.image_path && isMediaPath(m.image_path))
   // 클립보드에 사진이 있으면 붙여넣기(Ctrl+V / 길게 눌러 붙여넣기)로 보낼 사진에 올림
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const items = Array.from(e.clipboardData?.items ?? [])
-      const it = items.find((x) => x.kind === 'file' && x.type.startsWith('image/'))
+      const it = items.find((x) => x.kind === 'file')
       const f = it?.getAsFile()
       if (!f) return
       e.preventDefault()
       setError('')
-      setFile(new File([f], f.name && f.name !== 'image.png' ? f.name : `붙여넣은 사진.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))
+      if (!f.type.startsWith('image/')) setFile(f)
+      else setFile(new File([f], f.name && f.name !== 'image.png' ? f.name : `붙여넣은 사진.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))
       inputRef.current?.focus({ preventScroll: true })
     }
     window.addEventListener('paste', onPaste)
@@ -256,9 +273,17 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
   function altRow(m: Message, i: number, mine: boolean, name: string, newDay: boolean) {
     const can = mine || me.is_admin
     const status = mine ? (m.id > readUpTo ? '안읽음' : '읽음') : ''
-    const media = m.image_path ? (isVideoPath(m.image_path) ? '동영상' : '이미지') : null
+    const media = m.image_path
+      ? isMediaPath(m.image_path)
+        ? isVideoPath(m.image_path) ? '동영상' : '이미지'
+        : `${isAudioPath(m.image_path) ? '음성' : '파일'}: ${m.file_name || '파일'}${m.file_size ? ' · ' + fileSizeText(m.file_size) : ''}`
+      : null
     const openMedia = async () => {
       if (!m.image_path) return
+      if (!isMediaPath(m.image_path)) {
+        if (!(await downloadFile(m.image_path, m.file_name || 'file'))) setError('파일을 받을 수 없어요.')
+        return
+      }
       const url = await imageUrl(m.image_path)
       if (url) {
         setConfirmDel(false)
@@ -349,7 +374,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
               }}
               className="ml-9 mt-1.5 inline-flex items-center gap-1 rounded border border-[#dadce0] px-2 py-1 text-[12px] text-[#3c4043]"
             >
-              📎 첨부{media} 열기
+              📎 {media?.includes(':') ? `${media} 받기` : `첨부${media} 열기`}
             </button>
           )}
           <div className="mt-1 flex items-center justify-end">
@@ -362,7 +387,28 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
   }
 
   return (
-    <div className={`flex h-full flex-col ${SK.root}`}>
+    <div
+      className={`relative flex h-full flex-col ${SK.root}`}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setDragOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false)
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        setDragOver(false)
+        pick(e.dataTransfer.files[0])
+      }}
+    >
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-2 z-50 grid place-items-center rounded-3xl border-4 border-dashed border-accent bg-white/80 text-sm text-ink">
+          여기에 놓으면 보낼 파일로 올라가요
+        </div>
+      )}
       {skin === 'bubble' ? (
       <header className="flex items-center justify-between border-b border-white/70 bg-white/60 px-5 pb-3 pt-5 backdrop-blur">
         <div className="flex min-w-0 items-center gap-2">
@@ -530,7 +576,12 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                       }}
                       className={`no-callout flex flex-col gap-1 ${mine ? 'items-end' : 'items-start'}`}
                     >
-                    {m.image_path && <ChatImage path={m.image_path} onOpen={(url) => { setConfirmDel(false); setViewer({ url, msg: m }) }} />}
+                    {m.image_path &&
+                      (isMediaPath(m.image_path) ? (
+                        <ChatImage path={m.image_path} onOpen={(url) => { setConfirmDel(false); setViewer({ url, msg: m }) }} />
+                      ) : (
+                        <FileCard path={m.image_path} name={m.file_name ?? ''} size={m.file_size} mine={mine} />
+                      ))}
                     {m.content && (
                     <p
                       className={`whitespace-pre-wrap break-words px-3.5 py-2 text-[15px] leading-snug shadow-sm ${
@@ -560,7 +611,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                       }}
                       className="pop mt-1 rounded-full bg-white px-3 py-1 text-xs text-[#E25A6A] shadow-sm"
                     >
-                      🗑 {m.image_path && !m.content ? '사진' : '메시지'} 삭제{!mine && ' (마스터)'}
+                      🗑 {m.image_path && !m.content ? (isMediaPath(m.image_path) ? '사진' : '파일') : '메시지'} 삭제{!mine && ' (마스터)'}
                     </button>
                     <button onClick={() => setMenuId(null)} className="pop mt-1 rounded-full bg-white px-3 py-1 text-xs text-ink-soft shadow-sm">
                       취소
@@ -576,9 +627,17 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
 
       <form onSubmit={submit} className={SK.form}>
         {error && <p className="mb-1.5 px-2 text-xs text-accent-deep">{error}</p>}
-        {preview && (
+        {file && (
           <div className="mb-2 flex items-center gap-2 px-1">
-            {file && isVideoFile(file) ? (
+            {!preview ? (
+              <span className="flex min-w-0 max-w-[55%] items-center gap-2 rounded-xl border-2 border-white bg-white px-2.5 py-2 text-xs">
+                <span className="text-lg">{fileIcon(file.name)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-ink">{file.name || '파일'}</span>
+                  <span className="block text-[10px] text-ink-soft">{fileSizeText(file.size)}</span>
+                </span>
+              </span>
+            ) : isVideoFile(file) ? (
               <video src={preview} muted playsInline className="h-16 w-16 rounded-xl border-2 border-white bg-[#4A4560] object-cover" />
             ) : (
               <img src={preview} alt="보낼 사진" className="h-16 w-16 rounded-xl border-2 border-white object-cover" />
@@ -588,7 +647,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
             </button>
             {sending && (
               <span className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-ink-soft">
-                {file && isVideoFile(file) ? '동영상 올리는 중' : '사진 보내는 중'} {progress != null ? `${Math.round(progress * 100)}%` : '…'}
+                {file && fileKind(file) === 'video' ? '동영상 올리는 중' : file && fileKind(file) === 'file' ? '파일 올리는 중' : '사진 보내는 중'} {progress != null ? `${Math.round(progress * 100)}%` : '…'}
                 <span className="h-1.5 w-full overflow-hidden rounded-full bg-white">
                   <span className="block h-full bg-accent transition-[width]" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
                 </span>
@@ -605,22 +664,43 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
             onChange={(e) => {
               const f = e.target.files?.[0] ?? null
               e.target.value = ''
-              if (f && !f.type.startsWith('image/') && !isVideoFile(f)) return setError('사진이나 동영상만 보낼 수 있어요.')
-              if (f && isVideoFile(f) && !videoType(f)) return setError('mp4·mov·webm 동영상만 보낼 수 있어요.')
-              if (f && isVideoFile(f) && f.size > MAX_VIDEO_MB * 1024 * 1024)
-                return setError(`동영상은 ${MAX_VIDEO_MB}MB까지 보낼 수 있어요. (지금 ${Math.round(f.size / 1024 / 1024)}MB)`)
-              setError('')
-              setFile(f)
+              pick(f)
             }}
           />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className={SK.attach}
-            aria-label="사진·동영상 보내기"
-          >
-            {skin === 'bubble' ? '📷' : skin === 'sheet' ? '첨부' : '📎'}
-          </button>
+          <input
+            ref={docRef}
+            type="file"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null
+              e.target.value = ''
+              pick(f)
+            }}
+          />
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setAttachMenu((v) => !v)}
+              className={SK.attach}
+              aria-label="첨부하기"
+              aria-expanded={attachMenu}
+            >
+              {skin === 'bubble' ? '＋' : skin === 'sheet' ? '첨부' : '📎'}
+            </button>
+            {attachMenu && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setAttachMenu(false)} />
+                <div className="pop absolute bottom-full left-0 z-40 mb-2 flex w-44 flex-col overflow-hidden rounded-2xl border border-black/5 bg-white text-sm shadow-lg">
+                  <button type="button" onClick={() => { setAttachMenu(false); fileRef.current?.click() }} className="px-4 py-3 text-left hover:bg-black/5">
+                    📷 사진·동영상
+                  </button>
+                  <button type="button" onClick={() => { setAttachMenu(false); docRef.current?.click() }} className="border-t border-black/5 px-4 py-3 text-left hover:bg-black/5">
+                    📎 파일 (음성·문서 등)
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
           {skin === 'sheet' && <span className="shrink-0 font-serif text-[13px] italic text-[#5f6368]">fx</span>}
           <input
             ref={inputRef}

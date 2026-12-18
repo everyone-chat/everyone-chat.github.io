@@ -194,7 +194,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
                   </span>
                   {!m.is_admin && (
                     <button
-                      onClick={() => callAccess.toggle(m.id, !callAccess.allowed.has(m.id))}
+                      onClick={async () => { if (!(await callAccess.toggle(m.id, !callAccess.allowed.has(m.id)))) alert('통화 권한을 바꾸지 못했어요. 새로고침 후 다시 해 주세요.') }}
                       aria-pressed={callAccess.allowed.has(m.id)}
                       title="음성 통화 권한"
                       className={`rounded-full px-3 py-1 text-xs ${callAccess.allowed.has(m.id) ? 'bg-accent text-white' : 'bg-white text-ink-soft'}`}

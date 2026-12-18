@@ -13,10 +13,11 @@ type Props = {
   onDecline: () => void
   onHangup: () => void
   onMute: () => void
+  onSpeaker: () => void
 }
 
 /** 통화 화면 (작게 줄이면 위쪽 띠로) */
-export default function CallScreen({ state, onAccept, onDecline, onHangup, onMute }: Props) {
+export default function CallScreen({ state, onAccept, onDecline, onHangup, onMute, onSpeaker }: Props) {
   const [mini, setMini] = useState(false)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -95,6 +96,14 @@ export default function CallScreen({ state, onAccept, onDecline, onHangup, onMut
             </button>
             <span className="text-xs">{state.muted ? '음소거 해제' : '음소거'}</span>
           </div>
+          {state.canRoute && (
+            <div className="flex flex-col items-center gap-2">
+              <button onClick={onSpeaker} className={`${btn} ${state.speaker ? 'bg-[#ffffff] text-[#2B2740]' : 'bg-[#ffffff]/15'}`} aria-label="스피커">
+                {state.speaker ? '🔊' : '📱'}
+              </button>
+              <span className="text-xs">{state.speaker ? '스피커' : '수화기'}</span>
+            </div>
+          )}
           <div className="flex flex-col items-center gap-2">
             <button onClick={onHangup} className={`${btn} bg-[#E25A6A]`} aria-label="끊기">
               ✕

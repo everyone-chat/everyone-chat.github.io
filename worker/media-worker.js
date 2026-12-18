@@ -1,5 +1,5 @@
 // =========================================================
-// 모두의채팅 사진·동영상 저장소 (Cloudflare Worker + R2, 무료 10GB)
+// 모두의채팅 사진·동영상·파일 저장소 (Cloudflare Worker + R2, 무료 10GB)
 //   주소: https://media.everyone-chat-app.workers.dev  /  R2 바인딩: MEDIA → everyone-chat-media
 //
 // - 누가 어떤 파일을 볼 수 있나: 사용자의 로그인 토큰으로 Supabase에 물어봐서 결정 (그 대화의 두 사람만)
@@ -12,9 +12,11 @@ const SUPABASE_URL = 'https://uzzyadqvshwtrqsaexbr.supabase.co'
 const SUPABASE_KEY = 'sb_publishable_eBXn4fB7b4fVbDQU9G6HGQ_erdnV2jq' // 공개용 키
 const ORIGINS = ['https://everyone-chat.github.io', 'http://localhost:5173']
 const MAX_BYTES = 95 * 1024 * 1024 // 요청 1개 크기 (무료 플랜 100MB 안쪽)
-const MAX_TOTAL = 300 * 1024 * 1024 // 동영상 1개 최대
-const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp']
-const PATH_RE = /^([0-9a-f-]{36})\/r2\/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|3gp)$/
+const MAX_TOTAL = 300 * 1024 * 1024 // 파일 1개 최대
+// 저장할 때 쓸 수 있는 형식 (그 밖의 파일은 모두 application/octet-stream 으로 받아서 '다운로드'로만 내려줌 → 웹페이지로 열리지 않음)
+const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp',
+  'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/flac', 'application/octet-stream']
+const PATH_RE = /^([0-9a-f-]{36})\/r2\/[0-9a-f-]{36}\.([a-z0-9]{1,8})$/
 const SECRET_KEY = '_system/sign-secret'
 
 function cors(req) {
@@ -23,7 +25,7 @@ function cors(req) {
     'Access-Control-Allow-Origin': ORIGINS.includes(o) ? o : ORIGINS[0],
     'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Total-Size',
-    'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+    'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length, Content-Disposition',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   }
@@ -95,6 +97,13 @@ export default {
       if (!obj) return new Response('not found', { status: 404, headers: h })
       const headers = new Headers(h)
       obj.writeHttpMetadata(headers)
+      headers.set('X-Content-Type-Options', 'nosniff')
+      // 일반 파일(또는 ?dl=이름)은 다운로드로 내려줌
+      const dl = q.get('dl')
+      if (dl || headers.get('Content-Type') === 'application/octet-stream') {
+        const name = (dl || 'file').replace(/[\r\n"\\/]/g, '_').slice(0, 150)
+        headers.set('Content-Disposition', `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(name)}`)
+      }
       headers.set('Accept-Ranges', 'bytes')
       headers.set('Cache-Control', 'private, max-age=600')
       if (range && obj.range) {
@@ -175,7 +184,7 @@ export default {
       const obj = await env.MEDIA.get(path)
       if (!obj) return new Response('not found', { status: 404, headers: h })
       return new Response(obj.body, {
-        headers: { ...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'private, no-store' },
+        headers: { ...h, 'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
       })
     }
 

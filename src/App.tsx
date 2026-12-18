@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
-import { deleteMedia, isVideoFile, sweepDeletedImages, uploadErrorText, uploadImage } from './images'
+import { deleteMedia, fileKind, sweepDeletedImages, uploadErrorText, uploadFile, uploadImage } from './images'
 import Entry from './screens/Entry'
 import Plaza from './screens/Plaza'
 import Chat from './screens/Chat'
@@ -13,6 +13,7 @@ import { useViewportHeight } from './viewport'
 import { markDeviceActive } from './push'
 import { useCall } from './call/useCall'
 import { useCallAccess } from './call/access'
+import { useAutoUpdate } from './useAutoUpdate'
 import CallScreen from './call/CallScreen'
 import BottomNav from './components/BottomNav'
 import Sky from './components/Sky'
@@ -211,6 +212,7 @@ export default function App() {
   // 1:1 음성 통화 (친구끼리만, 시크릿 모드 중엔 울리지 않음)
   const call = useCall(myId, friends, secret)
   const callAccess = useCallAccess(!!myId)
+  useAutoUpdate(call.state.phase !== 'idle' && call.state.phase !== 'ended')
   const canCall = (p: Profile | null | undefined) => !!p && (p.is_admin || callAccess.allowed.has(p.id))
 
   const unread = useMemo(() => {
@@ -404,17 +406,22 @@ export default function App() {
   async function send(text: string, file: File | null, onProgress?: (r: number) => void): Promise<true | string> {
     if (!myId || !activePeer) return '전송에 실패했어요.'
     let image_path: string | null = null
+    let extra: { file_name?: string; file_size?: number } = {}
     if (file) {
+      const kind = fileKind(file)
       try {
-        image_path = await uploadImage(myId, file, onProgress)
+        if (kind === 'file') {
+          image_path = await uploadFile(myId, file, onProgress)
+          extra = { file_name: (file.name || '파일').slice(0, 200), file_size: file.size }
+        } else image_path = await uploadImage(myId, file, onProgress)
       } catch (err) {
         console.error(err)
-        return uploadErrorText(err, isVideoFile(file))
+        return uploadErrorText(err, kind)
       }
     }
     const { data, error } = await supabase
       .from('messages')
-      .insert({ content: text, image_path, ...roomOf(myId, activePeer) })
+      .insert({ content: text, image_path, ...extra, ...roomOf(myId, activePeer) })
       .select()
       .single()
     if (error || !data) {
@@ -504,7 +511,7 @@ export default function App() {
   return (
     <>
     {secret && <SecretScreen onExit={() => setSecret(false)} />}
-    <CallScreen state={call.state} onAccept={call.accept} onDecline={call.decline} onHangup={call.hangup} onMute={call.toggleMute} />
+    <CallScreen state={call.state} onAccept={call.accept} onDecline={call.decline} onHangup={call.hangup} onMute={call.toggleMute} onSpeaker={call.toggleSpeaker} />
     <div className={`fixed inset-x-0 top-0 mx-auto flex h-[var(--app-h,100dvh)] max-w-md flex-col bg-white shadow-[0_0_40px_rgba(120,110,170,0.15)] ${FRAME_CLASS[settings.size]}`}>
       <main className="min-h-0 flex-1">
         {tab === 'plaza' && (
@@ -535,7 +542,7 @@ export default function App() {
               onClearAll={clearConversation}
               peerReadId={reads[`${peerProfile.id}:${me.id}`] ?? 0}
               skin={settings.chatSkin}
-              onCall={canCall(me) && canCall(peerProfile) ? () => call.start(peerProfile) : undefined}
+              onCall={canCall(me) ? () => (canCall(peerProfile) ? call.start(peerProfile) : alert(`${peerProfile.nickname}님은 아직 통화 권한이 없어요. 마스터가 멤버 관리에서 📞 통화 ON을 켜 줘야 해요.`)) : undefined}
             />
           ) : (
             <ChatList friends={friends} lastByPeer={lastByPeer} unread={unread} now={now} onOpen={openChat} onAddFriend={() => setTab('me')} />

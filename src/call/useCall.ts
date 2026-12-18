@@ -12,11 +12,30 @@ export type CallState = {
   peer: Profile | null
   startedAt: number | null
   muted: boolean
+  speaker: boolean // true: 스피커, false: 수화기(귀에 대고)
+  canRoute: boolean // 이 브라우저가 수화기/스피커 전환을 지원하는지
   note: string // 끝났을 때 이유 등
 }
+type SinkAudio = HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }
+/** 소리 나는 곳 고르기: 수화기(귀) 또는 스피커. 브라우저가 지원할 때만 (지원 안 하면 false) */
+async function routeAudio(el: SinkAudio | null, speaker: boolean): Promise<boolean> {
+  if (!el || typeof el.setSinkId !== 'function' || !navigator.mediaDevices?.enumerateDevices) return false
+  try {
+    const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput')
+    const ear = outs.find((d) => /earpiece|receiver|handset|수화기|phone/i.test(d.label))
+    const spk = outs.find((d) => /speaker|스피커/i.test(d.label))
+    const target = speaker ? spk : ear
+    if (!ear && !spk) return false
+    if (target) await el.setSinkId(target.deviceId)
+    return true
+  } catch {
+    return false
+  }
+}
+
 type Signal = { id: number; call_id: string; from_id: string; to_id: string; kind: string; payload: { sdp?: RTCSessionDescriptionInit } | null; created_at: string }
 
-const IDLE: CallState = { phase: 'idle', peer: null, startedAt: null, muted: false, note: '' }
+const IDLE: CallState = { phase: 'idle', peer: null, startedAt: null, muted: false, speaker: false, canRoute: false, note: '' }
 
 /** 신호음: 거는 쪽은 '뚜— 뚜—', 받는 쪽은 짧은 벨소리 + 진동 */
 function makeTone(kind: 'ringback' | 'ring') {
@@ -161,6 +180,8 @@ export function useCall(myId: string | null, profiles: Profile[], paused: boolea
       if (audio.current) {
         audio.current.srcObject = e.streams[0]
         audio.current.play().catch(() => {})
+        // 기본은 수화기로 (일반 전화처럼)
+        routeAudio(audio.current, st.current.speaker).then((ok) => setState((x) => ({ ...x, canRoute: ok })))
       }
     }
     p.onconnectionstatechange = () => {
@@ -205,7 +226,7 @@ export function useCall(myId: string | null, profiles: Profile[], paused: boolea
       if (!myId || st.current.phase !== 'idle') return
       callId.current = crypto.randomUUID()
       caller.current = true
-      setState({ phase: 'outgoing', peer, startedAt: null, muted: false, note: '' })
+      setState({ phase: 'outgoing', peer, startedAt: null, muted: false, speaker: false, canRoute: false, note: '' })
       tone.current = makeTone('ringback')
       tone.current.start()
       const mic = await openMic()
@@ -274,6 +295,12 @@ export function useCall(myId: string | null, profiles: Profile[], paused: boolea
     finish()
   }, [send, finish, logToChat])
 
+  const toggleSpeaker = useCallback(async () => {
+    const sp = !st.current.speaker
+    const ok = await routeAudio(audio.current, sp)
+    setState((s) => ({ ...s, speaker: ok ? sp : s.speaker, canRoute: ok }))
+  }, [])
+
   const toggleMute = useCallback(() => {
     const m = !st.current.muted
     local.current?.getAudioTracks().forEach((t) => (t.enabled = !m))
@@ -298,7 +325,7 @@ export function useCall(myId: string | null, profiles: Profile[], paused: boolea
         callId.current = sg.call_id
         caller.current = false
         pendingOffer.current = sg.payload?.sdp ?? null
-        setState({ phase: 'incoming', peer, startedAt: null, muted: false, note: '' })
+        setState({ phase: 'incoming', peer, startedAt: null, muted: false, speaker: false, canRoute: false, note: '' })
         tone.current = makeTone('ring')
         tone.current.start()
         return
@@ -349,5 +376,5 @@ export function useCall(myId: string | null, profiles: Profile[], paused: boolea
     return () => window.removeEventListener('pagehide', bye)
   }, [send])
 
-  return { state, start, accept, decline, hangup, toggleMute }
+  return { state, start, accept, decline, hangup, toggleMute, toggleSpeaker }
 }

@@ -33,11 +33,14 @@ type Props = {
   className?: string
 }
 
-const FRAMES: Record<string, number> = { idle: 10, idleB: 1, walkF: 8, walkB: 8, sit: 1 }
-const FPS: Record<string, number> = { idle: 4, idleB: 1, walkF: 11, walkB: 11, sit: 1 }
+const FRAMES: Record<string, number> = { idle: 6, idleB: 1, idleS: 1, walkF: 6, walkB: 6, walkS: 6, sitF: 1, sitS: 1, sitB: 1 }
+const FPS: Record<string, number> = { idle: 3, idleB: 1, idleS: 1, walkF: 9, walkB: 9, walkS: 9, sitF: 1, sitS: 1, sitB: 1 }
+const ANIMS = Object.keys(FRAMES)
+/** 화면에서 앞뒤 순서 (바닥 지점의 화면 y) */
+const depth = (x: number, z: number) => x * ROOM.ex[1] + z * ROOM.ez[1]
 /** 휴대폰 화면에 보이는 방 너비 (전체 1100 중) */
-const VIEW_W = 760
-const VIEW_H = 760
+const VIEW_W = 900
+const VIEW_H = 900
 
 function seatsOf(it: IsoItem) {
   return (SEATS[it.kind] ?? []).map((s) => {
@@ -55,10 +58,22 @@ function useTick() {
   return t
 }
 
+const loaded = new Set<string>()
+/** 동작이 바뀔 때 그림이 늦게 떠서 잔상이 남지 않게 미리 받아 둠 */
+function preload(char: string) {
+  if (loaded.has(char)) return
+  loaded.add(char)
+  for (const a of ANIMS) {
+    const im = new Image()
+    im.src = `${ASSET}c_${char}_${a}.webp${AV}`
+  }
+}
+
 export default function IsoScene({ data, people, editable, selected, onSelect, onMoveItem, onTapFloor, onTapPerson, followId, className }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: string; dx: number; dz: number; pointer: number; sx: number; sy: number; moved: boolean } | null>(null)
   const now = useTick()
+  people.forEach((p) => preload(p.char))
   const cam = useRef<{ x: number; y: number } | null>(null)
 
   // 화면이 나를 따라감 (방 밖으로는 안 나감)
@@ -120,12 +135,12 @@ export default function IsoScene({ data, people, editable, selected, onSelect, o
   for (const it of data.items) {
     const el = <ItemG key={it.id} it={it} sel={selected === it.id} editable={editable} onDown={startDrag(it)} />
     if (it.kind === 'Rug') rugs.push(el)
-    else objs.push({ key: it.x + it.z + it.y * 0.9, el })
+    else objs.push({ key: depth(it.x, it.z) + it.y * 8, el })
   }
   for (const pr of people) {
     const seat = !pr.walking ? seats.find((s) => Math.hypot(s.x - pr.x, s.z - pr.z) < 0.12) : undefined
     objs.push({
-      key: seat ? seat.item.x + seat.item.z + 0.6 : pr.x + pr.z + 0.3,
+      key: seat ? depth(seat.item.x, seat.item.z) + 30 : depth(pr.x, pr.z) + 2,
       el: <PersonG key={'p' + pr.id} pr={pr} seat={seat} now={now} onTap={() => onTapPerson?.(pr.id)} />,
     })
   }
@@ -174,18 +189,20 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
   // 움직이는 방향 → 화면에서 왼쪽/오른쪽, 위/아래
   const sdx = (pr.vx ?? 0) * ROOM.ex[0] + (pr.vz ?? 0) * ROOM.ez[0]
   const sdy = (pr.vx ?? 0) * ROOM.ex[1] + (pr.vz ?? 0) * ROOM.ez[1]
-  const up = sdy < -0.001
+  const side = Math.abs(sdx) > Math.abs(sdy) * 1.2
+  const up = !side && sdy < -0.001
   let anim = 'idle'
   let flip = false
   if (seat) {
-    anim = 'sit'
-    flip = seat.item.r === 1 || seat.item.r === 2
+    const r = seat.item.r
+    anim = r === 0 ? 'sitF' : r === 2 ? 'sitB' : 'sitS'
+    flip = r === 3
   } else if (pr.walking) {
-    anim = up ? 'walkB' : 'walkF'
-    flip = sdx > 0
-  } else if (up) {
-    anim = 'idleB'
-    flip = sdx > 0
+    anim = side ? 'walkS' : up ? 'walkB' : 'walkF'
+    flip = side && sdx < 0
+  } else if (pr.vx != null && (pr.vx !== 0 || pr.vz !== 0)) {
+    anim = side ? 'idleS' : up ? 'idleB' : 'idle'
+    flip = side && sdx < 0
   }
   const n = FRAMES[anim]
   const k = (Math.floor((now / 1000) * FPS[anim]) + pr.id.charCodeAt(0)) % n
@@ -207,10 +224,11 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
       style={{ cursor: 'pointer', opacity: pr.online === false && !pr.me ? 0.5 : 1 }}
     >
       {!seat && <ellipse cx={base.x} cy={base.y} rx={30} ry={11} fill="#3A2E3F" opacity=".13" />}
-      <g transform={flip ? `translate(${(2 * base.x).toFixed(1)} 0) scale(-1 1)` : undefined}>
-        <svg x={left} y={top} width={meta.w} height={meta.h} viewBox={`${k * meta.w} 0 ${meta.w} ${meta.h}`} overflow="hidden">
-          <image href={`${ASSET}c_${pr.char}_${anim}.webp${AV}`} width={meta.w * n} height={meta.h} />
-        </svg>
+      <clipPath id={`cp${pr.id}`}>
+        <rect x={left} y={top} width={meta.w} height={meta.h} />
+      </clipPath>
+      <g transform={flip ? `translate(${(2 * base.x).toFixed(1)} 0) scale(-1 1)` : undefined} clipPath={`url(#cp${pr.id})`}>
+        <image href={`${ASSET}c_${pr.char}_${anim}.webp${AV}`} x={left - k * meta.w} y={top} width={meta.w * n} height={meta.h} />
       </g>
       <g transform={`translate(${base.x.toFixed(1)} ${headY.toFixed(1)})`} style={{ pointerEvents: 'none' }}>
         <rect x={-tagW / 2} y={-fs * 1.5} width={tagW} height={fs * 1.55} rx={fs * 0.78} fill={pr.me ? '#FF8FB1' : '#FFFFFF'} opacity=".95" />

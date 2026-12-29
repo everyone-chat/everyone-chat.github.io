@@ -9,8 +9,8 @@ const META: Record<SecretSkin, { title: string; icon: string }> = {
   sheet: { title: '업무 진행 현황 - 스프레드시트', icon: ICON('#1e8e3e', '▦') },
   news: { title: '생활 · 오늘의 뉴스', icon: ICON('#2f6fde', 'N') },
   study: { title: '공부 노트 - 메모', icon: ICON('#f2a900', '✎') },
-  recipe: { title: '오늘 저녁 뭐 먹지 - 레시피', icon: ICON('#e8613c', '♨') },
-  budget: { title: '12월 가계부', icon: ICON('#7b61ff', '₩') },
+  sports: { title: '스포츠 · 경기 결과', icon: ICON('#0f9d58', 'S') },
+  stocks: { title: '관심 종목 - 시세', icon: ICON('#d93025', '↗') },
 }
 
 export default function SecretScreen({ onExit, skin = 'sheet' }: { onExit: () => void; skin?: SecretSkin }) {
@@ -47,8 +47,8 @@ export default function SecretScreen({ onExit, skin = 'sheet' }: { onExit: () =>
       {skin === 'sheet' && <Sheet />}
       {skin === 'news' && <News />}
       {skin === 'study' && <Study />}
-      {skin === 'recipe' && <Recipe />}
-      {skin === 'budget' && <Budget />}
+      {skin === 'sports' && <Sports />}
+      {skin === 'stocks' && <Stocks />}
     </div>
   )
 }
@@ -185,79 +185,86 @@ function Study() {
   )
 }
 
-// ---------- 레시피 ----------
-function Recipe() {
+// ---------- 스포츠 ----------
+function Sports() {
+  const games = [
+    ['프로축구', '서울', 2, '수원', 1, '종료'],
+    ['프로축구', '울산', 0, '전북', 0, '종료'],
+    ['농구', '안양', 88, '원주', 84, '종료'],
+    ['농구', '부산', 71, '창원', 76, '4쿼터'],
+    ['배구', '대전', 3, '인천', 1, '종료'],
+    ['해외축구', '런던', 1, '맨체스터', 2, '후반 38\''],
+  ] as const
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="h-40 bg-gradient-to-br from-[#f6c79a] via-[#f2a873] to-[#e8784c]" />
-      <div className="px-5 py-5">
-        <div className="text-[12px] text-[#e8613c]">한그릇 요리 · 20분 · 2인분</div>
-        <div className="mt-1 text-[20px] font-bold">냉장고 털이 김치볶음밥</div>
-        <div className="mt-1 text-[13px] text-[#777]">남은 김치와 밥만 있으면 금방 만드는 저녁 메뉴</div>
-        <div className="mt-5 text-[15px] font-bold">재료</div>
-        <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[14px] text-[#444]">
-          {['밥 2공기', '잘 익은 김치 1컵', '대파 1/2대', '스팸 또는 햄 100g', '계란 2개', '고춧가루 1큰술', '간장 1큰술', '참기름 약간'].map((t) => (
-            <li key={t}>• {t}</li>
-          ))}
-        </ul>
-        <div className="mt-5 text-[15px] font-bold">만드는 법</div>
-        <ol className="mt-2 flex flex-col gap-3 text-[14px] leading-relaxed text-[#444]">
-          {[
-            '대파를 송송 썰어 기름에 볶아 파기름을 내요.',
-            '햄과 김치를 넣고 김치가 투명해질 때까지 볶아요.',
-            '고춧가루와 간장을 넣고 살짝 눌려 가며 볶아요.',
-            '밥을 넣고 고루 섞은 뒤 참기름을 둘러요.',
-            '계란 프라이를 올려서 완성!',
-          ].map((t, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#e8613c] text-[12px] text-white">{i + 1}</span>
-              <span>{t}</span>
-            </li>
-          ))}
-        </ol>
+      <div className="sticky top-0 flex items-center gap-2 border-b border-[#e5e5e5] bg-white px-4 py-3">
+        <span className="grid h-7 w-7 place-items-center rounded-md bg-[#0f9d58] text-sm font-bold text-white">S</span>
+        <span className="text-[16px] font-bold">경기 결과</span>
+        <span className="ml-auto text-[12px] text-[#888]">{today()}</span>
+      </div>
+      <div className="flex gap-4 overflow-x-auto border-b border-[#eee] px-4 py-2 text-[13px] text-[#555]">
+        {['전체', '축구', '야구', '농구', '배구', '해외축구'].map((t, i) => (
+          <span key={t} className={i === 0 ? 'font-bold text-[#0f9d58]' : ''}>
+            {t}
+          </span>
+        ))}
+      </div>
+      {games.map(([lg, a, sa, b, sb, st], i) => (
+        <div key={i} className="border-b border-[#f0f0f0] px-4 py-3">
+          <div className="mb-1.5 flex text-[11px] text-[#888]">
+            <span>{lg}</span>
+            <span className={`ml-auto ${st === '종료' ? '' : 'font-bold text-[#d93025]'}`}>{st}</span>
+          </div>
+          <div className="flex items-center text-[15px]">
+            <span className={`flex-1 ${sa > sb ? 'font-bold' : ''}`}>{a}</span>
+            <span className="w-24 text-center text-[18px] font-bold tabular-nums">
+              {sa} : {sb}
+            </span>
+            <span className={`flex-1 text-right ${sb > sa ? 'font-bold' : ''}`}>{b}</span>
+          </div>
+        </div>
+      ))}
+      <div className="px-4 py-4 text-[13px] leading-relaxed text-[#555]">
+        <div className="mb-1 font-bold text-[#222]">경기 요약</div>
+        전반 23분 선제골 이후 후반 교체 투입된 공격수가 동점골을 넣었고, 추가시간 프리킥이 결승골로 이어졌다.
       </div>
     </div>
   )
 }
 
-// ---------- 가계부 ----------
-function Budget() {
+// ---------- 주식 ----------
+function Stocks() {
   const rows = [
-    ['12.28', '마트 장보기', '식비', '-48,200'],
-    ['12.27', '교통카드 충전', '교통', '-30,000'],
-    ['12.26', '점심', '식비', '-9,500'],
-    ['12.25', '용돈', '수입', '+100,000'],
-    ['12.24', '통신비', '고정비', '-55,000'],
-    ['12.23', '카페', '간식', '-5,800'],
-    ['12.22', '생활용품', '생활', '-17,300'],
-    ['12.21', '관리비', '고정비', '-128,000'],
-  ]
+    ['반도체 A', '71,300', +1.42], ['반도체 B', '182,500', -0.54], ['자동차 C', '246,000', +2.08], ['배터리 D', '398,000', -1.73],
+    ['플랫폼 E', '41,850', +0.36], ['바이오 F', '812,000', -0.12], ['금융 G', '63,400', +0.95], ['게임 H', '27,150', -2.41],
+  ] as const
+  const path = 'M0 60 L20 52 L40 56 L60 40 L80 44 L100 30 L120 34 L140 22 L160 28 L180 18 L200 24 L220 14 L240 20 L260 12'
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="bg-[#7b61ff] px-5 pb-5 pt-4 text-white">
-        <div className="text-[13px] opacity-80">12월 가계부</div>
-        <div className="mt-1 text-[24px] font-bold">이번 달 지출 1,284,600원</div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/30">
-          <div className="h-full w-[68%] rounded-full bg-white" />
+      <div className="sticky top-0 flex items-center gap-2 border-b border-[#e5e5e5] bg-white px-4 py-3">
+        <span className="grid h-7 w-7 place-items-center rounded-md bg-[#d93025] text-sm font-bold text-white">↗</span>
+        <span className="text-[16px] font-bold">관심 종목</span>
+        <span className="ml-auto text-[12px] text-[#888]">{today()} 장중</span>
+      </div>
+      <div className="px-4 pt-4">
+        <div className="text-[12px] text-[#888]">종합지수</div>
+        <div className="flex items-end gap-2">
+          <span className="text-[24px] font-bold">2,614.37</span>
+          <span className="mb-1 text-[13px] font-bold text-[#d93025]">▲ 18.42 (+0.71%)</span>
         </div>
-        <div className="mt-1.5 text-[12px] opacity-80">예산 1,900,000원 중 68% 사용</div>
+        <svg viewBox="0 0 260 70" className="mt-2 h-24 w-full">
+          <path d={path} fill="none" stroke="#d93025" strokeWidth="2" />
+          <path d={path + ' L260 70 L0 70 Z'} fill="#d93025" opacity=".08" />
+        </svg>
       </div>
-      <div className="grid grid-cols-4 gap-2 px-4 py-4 text-center text-[12px]">
-        {[['식비', '412,300'], ['고정비', '483,000'], ['교통', '96,000'], ['생활', '153,200']].map(([k, v]) => (
-          <div key={k} className="rounded-xl bg-[#f4f1ff] py-2.5">
-            <div className="text-[#777]">{k}</div>
-            <div className="mt-0.5 font-bold">{v}</div>
-          </div>
-        ))}
-      </div>
-      {rows.map(([d, t, c, a]) => (
-        <div key={d + t} className="flex items-center gap-3 border-b border-[#f0f0f0] px-5 py-3">
-          <span className="w-11 text-[12px] text-[#999]">{d}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px]">{t}</span>
-            <span className="text-[11px] text-[#999]">{c}</span>
+      {rows.map(([n, p, c]) => (
+        <div key={n} className="flex items-center border-b border-[#f0f0f0] px-4 py-3 text-[14px]">
+          <span className="flex-1">{n}</span>
+          <span className="w-24 text-right tabular-nums">{p}</span>
+          <span className={`w-20 text-right font-bold tabular-nums ${c > 0 ? 'text-[#d93025]' : 'text-[#1a73e8]'}`}>
+            {c > 0 ? '+' : ''}
+            {c.toFixed(2)}%
           </span>
-          <span className={`text-[14px] font-bold ${a.startsWith('+') ? 'text-[#2f6fde]' : ''}`}>{a}원</span>
         </div>
       ))}
     </div>

@@ -17,13 +17,13 @@ export type Settings = {
   secretSkin: SecretSkin
 }
 
-export type SecretSkin = 'sheet' | 'news' | 'study' | 'recipe' | 'budget'
+export type SecretSkin = 'sheet' | 'news' | 'study' | 'sports' | 'stocks'
 export const SECRET_SKINS: { id: SecretSkin; label: string }[] = [
   { id: 'sheet', label: '▦ 업무 표' },
   { id: 'news', label: '📰 뉴스' },
   { id: 'study', label: '✎ 공부 노트' },
-  { id: 'recipe', label: '🍳 레시피' },
-  { id: 'budget', label: '₩ 가계부' },
+  { id: 'sports', label: '⚽ 스포츠' },
+  { id: 'stocks', label: '📈 주식' },
 ]
 
 export type ChatSkin = 'bubble' | 'sheet' | 'mail'

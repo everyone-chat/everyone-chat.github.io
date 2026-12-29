@@ -47,7 +47,7 @@ export function parseMomo(code: string | undefined): MomoLook {
     return { hair: clamp(h, HAIR_COLORS.length), top: clamp(t, TOP_COLORS.length), skirt: clamp(s, SKIRT_COLORS.length) }
   }
   const x = hash(code || 'x')
-  return { hair: x % HAIR_COLORS.length, top: (x >> 5) % TOP_COLORS.length, skirt: (x >> 10) % SKIRT_COLORS.length }
+  return { hair: x % HAIR_COLORS.length, top: (x >>> 5) % TOP_COLORS.length, skirt: (x >>> 10) % SKIRT_COLORS.length }
 }
 export const encodeMomo = (l: MomoLook) => `g:${l.hair}.${l.top}.${l.skirt}`
 export function randomMomo(): MomoLook {

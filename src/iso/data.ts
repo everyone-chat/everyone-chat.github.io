@@ -8,7 +8,10 @@ export const ROOM = ISO.room as { w: number; h: number; o: number[]; ex: number[
 export type FurnMeta = { size: number; anchor: number[][] }
 export const FURN = ISO.furn as unknown as Record<string, FurnMeta>
 export const CHAR = ISO.chars as unknown as Record<string, { w: number; h: number; feet: number[]; hip: number[] }>
+declare const __ASSET_V__: string
 export const ASSET = import.meta.env.BASE_URL + 'iso/'
+/** 배포 때마다 바뀌는 꼬리표 (예전 그림이 캐시에 남지 않게) */
+export const AV = `?v=${__ASSET_V__}`
 
 export const toScreen = (x: number, y: number, z: number) => ({
   x: ROOM.o[0] + x * ROOM.ex[0] + y * ROOM.ey[0] + z * ROOM.ez[0],

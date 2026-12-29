@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { iconSrc } from '../components/Icon'
 import { statusOf } from '../types'
-import { ASSET, CHAR, FURN, ROOM, SEATS, clampFloor, fromScreen, rot, toScreen, type IsoItem, type IsoRoom } from './data'
+import { AV, ASSET, CHAR, FURN, ROOM, SEATS, clampFloor, fromScreen, rot, toScreen, type IsoItem, type IsoRoom } from './data'
 
 export type IPerson = {
   id: string
@@ -148,7 +148,7 @@ export default function IsoScene({ data, people, editable, selected, onSelect, o
         }
       }}
     >
-      <image href={`${ASSET}room.webp`} x={0} y={0} width={ROOM.w} height={ROOM.h} />
+      <image href={`${ASSET}room.webp${AV}`} x={0} y={0} width={ROOM.w} height={ROOM.h} />
       {rugs}
       {objs.map((o) => o.el)}
     </svg>
@@ -163,7 +163,7 @@ function ItemG({ it, sel, editable, onDown }: { it: IsoItem; sel: boolean; edita
   return (
     <g onPointerDown={onDown} style={{ cursor: editable ? 'grab' : undefined }}>
       {it.y < 0.1 && it.kind !== 'Rug' && <ellipse cx={p.x} cy={p.y - 4} rx={m.size * 0.27} ry={m.size * 0.12} fill="#5A3E46" opacity=".07" />}
-      <image href={`${ASSET}f_${it.kind}_${it.r}.webp`} x={p.x - a[0]} y={p.y - a[1]} width={m.size} height={m.size} />
+      <image href={`${ASSET}f_${it.kind}_${it.r}.webp${AV}`} x={p.x - a[0]} y={p.y - a[1]} width={m.size} height={m.size} />
       {sel && <ellipse cx={p.x} cy={p.y} rx={m.size * 0.36} ry={m.size * 0.2} fill="none" stroke="#FF6F9C" strokeWidth="3" strokeDasharray="9 7" />}
     </g>
   )
@@ -209,7 +209,7 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
       {!seat && <ellipse cx={base.x} cy={base.y} rx={30} ry={11} fill="#3A2E3F" opacity=".13" />}
       <g transform={flip ? `translate(${(2 * base.x).toFixed(1)} 0) scale(-1 1)` : undefined}>
         <svg x={left} y={top} width={meta.w} height={meta.h} viewBox={`${k * meta.w} 0 ${meta.w} ${meta.h}`} overflow="hidden">
-          <image href={`${ASSET}c_${pr.char}_${anim}.webp`} width={meta.w * n} height={meta.h} />
+          <image href={`${ASSET}c_${pr.char}_${anim}.webp${AV}`} width={meta.w * n} height={meta.h} />
         </svg>
       </g>
       <g transform={`translate(${base.x.toFixed(1)} ${headY.toFixed(1)})`} style={{ pointerEvents: 'none' }}>

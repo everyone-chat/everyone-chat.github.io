@@ -6,4 +6,6 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   base: '/',
   plugins: [react(), tailwindcss()],
+  // 그림 파일 캐시 무효화용 (배포마다 바뀜)
+  define: { __ASSET_V__: JSON.stringify(Date.now().toString(36)) },
 })

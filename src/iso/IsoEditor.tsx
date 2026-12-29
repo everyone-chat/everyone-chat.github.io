@@ -1,4 +1,4 @@
-import { ASSET, FURN, KINDS, SMALL, TOP_OF, kindName, rot, type IsoItem, type IsoRoom } from './data'
+import { AV, ASSET, FURN, KINDS, SMALL, TOP_OF, kindName, rot, type IsoItem, type IsoRoom } from './data'
 
 type Props = {
   data: IsoRoom
@@ -64,7 +64,7 @@ export default function IsoEditor({ data, update, selected, setSelected, onDone 
 
       {sel && (
         <div className="flex items-center gap-2 rounded-2xl bg-[var(--accent-soft)] p-3">
-          <img src={`${ASSET}f_${sel.kind}_${sel.r}.webp`} alt="" className="h-12 w-12 object-contain" />
+          <img src={`${ASSET}f_${sel.kind}_${sel.r}.webp${AV}`} alt="" className="h-12 w-12 object-contain" />
           <span className="flex-1 text-sm">{kindName(sel.kind)}</span>
           <button onClick={turn} className="squish rounded-full bg-white px-3 py-1.5 text-xs">
             ↻ 돌리기
@@ -95,7 +95,7 @@ export default function IsoEditor({ data, update, selected, setSelected, onDone 
               }}
               className="squish flex flex-col items-center gap-1 rounded-2xl bg-white/70 py-2"
             >
-              <img src={`${ASSET}f_${k.kind}_0.webp`} alt="" className="h-12 w-14 object-contain" />
+              <img src={`${ASSET}f_${k.kind}_0.webp${AV}`} alt="" className="h-12 w-14 object-contain" />
               <span className="text-[11px]">{k.name}</span>
             </button>
           ))}

@@ -140,7 +140,7 @@ export default function IsoScene({ data, people, editable, selected, onSelect, o
   for (const pr of people) {
     const seat = !pr.walking ? seats.find((s) => Math.hypot(s.x - pr.x, s.z - pr.z) < 0.12) : undefined
     objs.push({
-      key: seat ? depth(seat.item.x, seat.item.z) + 30 : depth(pr.x, pr.z) + 2,
+      key: seat ? depth(seat.item.x, seat.item.z) + 30 : depth(pr.x, pr.z + 0.45),
       el: <PersonG key={'p' + pr.id} pr={pr} seat={seat} now={now} onTap={() => onTapPerson?.(pr.id)} />,
     })
   }
@@ -177,7 +177,7 @@ function ItemG({ it, sel, editable, onDown }: { it: IsoItem; sel: boolean; edita
   const a = m.anchor[it.r] ?? m.anchor[0]
   return (
     <g onPointerDown={onDown} style={{ cursor: editable ? 'grab' : undefined }}>
-      {it.y < 0.1 && it.kind !== 'Rug' && <ellipse cx={p.x} cy={p.y - 4} rx={m.size * 0.27} ry={m.size * 0.12} fill="#5A3E46" opacity=".07" />}
+      {it.y < 0.1 && it.kind !== 'Rug' && <ellipse cx={p.x} cy={p.y - 4} rx={m.size * 0.27} ry={m.size * 0.12} fill="#5A3E46" opacity=".05" />}
       <image href={`${ASSET}f_${it.kind}_${it.r}.webp${AV}`} x={p.x - a[0]} y={p.y - a[1]} width={m.size} height={m.size} />
       {sel && <ellipse cx={p.x} cy={p.y} rx={m.size * 0.36} ry={m.size * 0.2} fill="none" stroke="#FF6F9C" strokeWidth="3" strokeDasharray="9 7" />}
     </g>

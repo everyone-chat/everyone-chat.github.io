@@ -80,7 +80,7 @@ export default function Plaza({ me, profiles, now, onChangeStatus, onGreet, onKi
         </button>
       </header>
 
-      <div className="px-3">
+      <div className="px-2">
         <div className="overflow-hidden rounded-3xl border-2 border-white shadow-[0_8px_24px_rgba(120,110,170,0.15)]">
           {data ? (
             <RoomScene
@@ -99,10 +99,11 @@ export default function Plaza({ me, profiles, now, onChangeStatus, onGreet, onKi
                 setConfirmKick(false)
                 setKickError('')
               }}
-              className="h-auto w-full"
+              crop
+              className="block aspect-[5/4] h-auto w-full"
             />
           ) : (
-            <div className="grid aspect-[16/9] place-items-center bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
+            <div className="grid aspect-[5/4] place-items-center bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
           )}
         </div>
       </div>

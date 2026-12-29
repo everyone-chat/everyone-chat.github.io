@@ -40,6 +40,8 @@ type Props = {
   onMovePerson?: (id: string, u: number, v: number) => void
   onTapPerson?: (id: string) => void
   className?: string
+  /** 화면이 좁을 때 양옆 벽을 잘라 방을 크게 */
+  crop?: boolean
 }
 
 const FX_OF: Record<string, number> = { play: 0, busy: 2, happy: 3, rest: 4 }
@@ -141,7 +143,7 @@ function FloorPattern({ type, color }: { type: number; color: string }) {
 // ---------------------------------------------------------
 // 장면
 // ---------------------------------------------------------
-export default function RoomScene({ data, people, editable, selected, onSelect, onMoveItem, onMovePerson, onTapPerson, className }: Props) {
+export default function RoomScene({ data, people, editable, selected, onSelect, onMoveItem, onMovePerson, onTapPerson, className, crop }: Props) {
   const uid = useId().replace(/:/g, '')
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: string; dx: number; dy: number; pointer: number; sx: number; sy: number; moved: boolean } | null>(null)
@@ -200,6 +202,7 @@ export default function RoomScene({ data, people, editable, selected, onSelect, 
     <svg
       ref={svgRef}
       viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio={crop ? 'xMidYMid slice' : undefined}
       className={className}
       style={{ touchAction: 'none', userSelect: 'none', display: 'block' }}
       onPointerMove={onMove}

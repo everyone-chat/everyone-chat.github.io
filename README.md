@@ -197,3 +197,9 @@ update private.settings set value = '새-코드' where key = 'invite_code';
 ## 처음 입장 순서 · 가이드북
 - 입장: ① 입장 코드 → ② 회원가입(아이디·비밀번호) → ③ 캐릭터 → ④ 알림 설정 → ⑤ 사용 안내 → 광장
 - 가이드북: 로그인 없이 `https://everyone-chat.github.io/#guide`, 앱 안에서는 [나] 탭 맨 아래 (`src/guide/Guide.tsx`)
+
+## 방 초대 · 함께 돌아다니기
+- 마이룸 → 👋 친구 초대 → 친구가 수락하면 그 방의 멤버가 됨. 멤버는 방 위쪽 칩으로 친구 방에 들어갈 수 있음.
+- 바닥을 누르면 내 캐릭터가 걸어감. 같은 방에 접속한 사람끼리 실시간(Supabase Realtime presence + broadcast)으로 함께 움직임.
+- 멤버도 같이 꾸미기 가능. DB: `supabase/018_room_invites.sql`
+- 하단 탭: 마이룸 · 채팅 · 친구 · 설정(프로필/계정/알림/화면/가이드)

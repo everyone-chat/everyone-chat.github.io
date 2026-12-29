@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { deleteMedia, fileKind, sweepDeletedImages, uploadErrorText, uploadFile, uploadImage } from './images'
 import Entry from './screens/Entry'
+import Friends from './screens/Friends'
 import GuidePage from './guide/GuidePage'
 import Plaza from './screens/Plaza'
 import Chat from './screens/Chat'
@@ -527,6 +528,7 @@ export default function App() {
           <Plaza
             me={me}
             profiles={[me, ...friends]}
+            allMembers={allMembers}
             now={now}
             onChangeStatus={changeStatus}
             onGreet={(p) => openChat(p.id)}
@@ -554,8 +556,23 @@ export default function App() {
               onCall={canCall(me) ? () => (canCall(peerProfile) ? call.start(peerProfile) : alert(`${peerProfile.nickname}님은 아직 통화 권한이 없어요. 마스터가 멤버 관리에서 📞 통화 ON을 켜 줘야 해요.`)) : undefined}
             />
           ) : (
-            <ChatList friends={friends} lastByPeer={lastByPeer} unread={unread} now={now} onOpen={openChat} onAddFriend={() => setTab('me')} />
+            <ChatList friends={friends} lastByPeer={lastByPeer} unread={unread} now={now} onOpen={openChat} onAddFriend={() => setTab('friends')} />
           ))}
+        {tab === 'friends' && (
+          <Friends
+            me={me}
+            friends={friends}
+            allMembers={allMembers}
+            onSetCode={setFriendCode}
+            onAdd={addFriend}
+            onRemove={removeFriend}
+            onKick={kick}
+            banned={bannedMembers}
+            onUnban={unban}
+            onPurge={purge}
+            onSetInvite={setInviteCode}
+          />
+        )}
         {tab === 'me' && (
           <Me
             me={me}

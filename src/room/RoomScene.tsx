@@ -26,6 +26,10 @@ export type Person = {
   v: number
   me?: boolean
   online?: boolean
+  /** 걷는 중이면 통통 튀는 모션 */
+  walking?: boolean
+  /** -1이면 왼쪽을 봄 */
+  face?: number
   admin?: boolean
 }
 
@@ -42,6 +46,8 @@ type Props = {
   className?: string
   /** 화면이 좁을 때 양옆 벽을 잘라 방을 크게 */
   crop?: boolean
+  /** 바닥을 누르면 (꾸미기 중이 아닐 때) */
+  onTapFloor?: (u: number, v: number) => void
 }
 
 const FX_OF: Record<string, number> = { play: 0, busy: 2, happy: 3, rest: 4 }
@@ -143,7 +149,7 @@ function FloorPattern({ type, color }: { type: number; color: string }) {
 // ---------------------------------------------------------
 // 장면
 // ---------------------------------------------------------
-export default function RoomScene({ data, people, editable, selected, onSelect, onMoveItem, onMovePerson, onTapPerson, className, crop }: Props) {
+export default function RoomScene({ data, people, editable, selected, onSelect, onMoveItem, onMovePerson, onTapPerson, className, crop, onTapFloor }: Props) {
   const uid = useId().replace(/:/g, '')
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: string; dx: number; dy: number; pointer: number; sx: number; sy: number; moved: boolean } | null>(null)
@@ -208,7 +214,17 @@ export default function RoomScene({ data, people, editable, selected, onSelect, 
       onPointerMove={onMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      onPointerDown={() => onSelect?.(null)}
+      onPointerDown={(e) => {
+        onSelect?.(null)
+        if (!editable && onTapFloor) {
+          const p = toSvg(e)
+          const f = fromScreen(p.x, p.y)
+          if (f.v >= -0.05) {
+            const c = clampUV(f.u, f.v)
+            onTapFloor(c.u, c.v)
+          }
+        }
+      }}
     >
       <defs>
         <WallPattern id={`wb${uid}`} type={wp} color={wall.color} />
@@ -295,10 +311,14 @@ export default function RoomScene({ data, people, editable, selected, onSelect, 
           const fs = 11 * Math.min(1.5, Math.max(0.9, s))
           const tagW = Math.min(150, tag.length * fs * 0.95 + 22)
           return (
-            <g key={'p' + pr.id} onPointerDown={startDrag('p:' + pr.id, pr.u, pr.v)} style={{ cursor: 'grab', opacity: pr.online === false && !pr.me ? 0.8 : 1 }}>
+            <g key={'p' + pr.id} onPointerDown={startDrag('p:' + pr.id, pr.u, pr.v)} style={{ cursor: onMovePerson ? 'grab' : 'pointer', opacity: pr.online === false && !pr.me ? 0.45 : 1 }}>
               {selected === 'p:' + pr.id && <ellipse cx={p.x} cy={p.y} rx={cw * 0.3} ry={cw * 0.07} fill="none" stroke="#FF6F9C" strokeWidth="2.4" strokeDasharray="6 5" />}
               <g transform={`translate(${(p.x - cw / 2).toFixed(1)} ${(p.y - (CANVAS.feet / CANVAS.h) * ch).toFixed(1)})`}>
-                <CharacterSvg look={pr.look} size={cw} status={pr.status} />
+                <g className={pr.walking ? 'walk-bob' : undefined} style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}>
+                  <g transform={pr.face != null && pr.face < 0 ? `translate(${cw.toFixed(1)} 0) scale(-1 1)` : undefined}>
+                    <CharacterSvg look={pr.look} size={cw} status={pr.status} />
+                  </g>
+                </g>
               </g>
               {fx != null && <image href={furnSrc('x').replace('furn_x', `fx_${fx}`)} x={p.x + cw * 0.18} y={topY - fs * 2.2} width={fs * 2} height={fs * 2} />}
               <g transform={`translate(${p.x.toFixed(1)} ${(topY - fs * 0.6).toFixed(1)})`} style={{ pointerEvents: 'none' }}>

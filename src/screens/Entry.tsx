@@ -190,7 +190,7 @@ export default function Entry({ onJoined }: Props) {
           ) : step === 'push' ? (
             <div className="flex flex-col gap-3">
               <span className="font-cute text-lg">알림 받을까요?</span>
-              <p className="-mt-1 text-xs leading-relaxed text-ink-soft">원하는 사람만 켜면 돼요. 나중에 [나] 탭에서 언제든 바꿀 수 있어요.</p>
+              <p className="-mt-1 text-xs leading-relaxed text-ink-soft">원하는 사람만 켜면 돼요. 나중에 [설정] → 🔔 알림에서 언제든 바꿀 수 있어요.</p>
               <div className="-mx-2 -mt-6">
                 <PushPanel />
               </div>
@@ -204,7 +204,7 @@ export default function Entry({ onJoined }: Props) {
           ) : step === 'guide' ? (
             <div className="flex flex-col gap-3">
               <span className="font-cute text-lg">이렇게 써요</span>
-              <p className="-mt-1 text-xs text-ink-soft">궁금한 항목을 눌러 보세요. [나] 탭 맨 아래에서 다시 볼 수 있어요.</p>
+              <p className="-mt-1 text-xs text-ink-soft">궁금한 항목을 눌러 보세요. [설정] → 📖 가이드에서 다시 볼 수 있어요.</p>
               <div className="max-h-[52dvh] overflow-y-auto pr-1">
                 <Guide compact />
               </div>

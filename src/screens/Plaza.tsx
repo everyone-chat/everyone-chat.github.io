@@ -1,15 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import RoomScene, { defaultSpot, type Person } from '../room/RoomScene'
 import RoomEditor from '../room/RoomEditor'
 import { useRoom } from '../room/useRoom'
+import { useRoomInvites, type RoomInvite } from '../room/useRoomInvites'
+import { useRoomLive } from '../room/useRoomLive'
+import type { RoomData } from '../room/catalog'
 import { parseLook } from '../look'
 import { STATUSES, isOnline, statusOf, type Profile } from '../types'
 
 type Props = {
   me: Profile
+  /** 나 + 친구 */
   profiles: Profile[]
+  /** 모든 멤버 (친구의 방에 같이 있는 사람 이름 보기용) */
+  allMembers: Profile[]
   now: number
   onChangeStatus: (status: string) => void
   onGreet: (p: Profile) => void
@@ -25,50 +31,168 @@ function timeAgo(iso: string, now: number) {
   return `${Math.floor(h / 24)}일 전`
 }
 
-// 광장 = 내 방. 내 방 안에 나와 친구들이 함께 있고, 여기서 바로 방을 꾸밈
-export default function Plaza({ me, profiles, now, onChangeStatus, onGreet, onKick }: Props) {
-  const { data, status: saveStatus, update, save } = useRoom(me.id)
+// 마이룸: 내 방 또는 초대받은 친구 방. 초대를 수락한 사람끼리 같은 방에서 실시간으로 함께 돌아다님
+export default function Plaza(props: Props) {
+  const { me, profiles, allMembers } = props
+  const inv = useRoomInvites(me.id)
+  const [owner, setOwner] = useState(me.id)
+  const byId = useMemo(() => new Map(allMembers.concat(profiles).map((p) => [p.id, p])), [allMembers, profiles])
+
+  const joinedRooms = inv.invites.filter((i) => i.member_id === me.id && i.status === 'accepted' && byId.has(i.owner_id))
+  const incoming = inv.invites.filter((i) => i.member_id === me.id && i.status === 'pending' && byId.has(i.owner_id))
+  // 나간 방이면 내 방으로
+  useEffect(() => {
+    if (owner !== me.id && !joinedRooms.some((i) => i.owner_id === owner)) setOwner(me.id)
+  }, [owner, me.id, joinedRooms])
+
+  const ownerProfile = byId.get(owner) ?? me
+  const members = [owner, ...inv.invites.filter((i) => i.owner_id === owner && i.status === 'accepted').map((i) => i.member_id)]
+    .filter((id, k, a) => a.indexOf(id) === k)
+    .map((id) => byId.get(id))
+    .filter((p): p is Profile => !!p)
+
+  return (
+    <div className="flex h-full flex-col bg-gradient-to-b from-[var(--bg-warm)] to-[var(--bg-cool)]">
+      {(joinedRooms.length > 0 || incoming.length > 0) && (
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pt-4">
+          <RoomChip active={owner === me.id} onClick={() => setOwner(me.id)}>🏠 내 방</RoomChip>
+          {joinedRooms.map((i) => (
+            <RoomChip key={i.owner_id} active={owner === i.owner_id} onClick={() => setOwner(i.owner_id)}>
+              🏡 {byId.get(i.owner_id)?.nickname}의 방
+            </RoomChip>
+          ))}
+        </div>
+      )}
+      {incoming.map((i) => (
+        <InviteBanner key={i.owner_id} from={byId.get(i.owner_id)!} onAccept={() => inv.accept(i.owner_id).then((ok) => ok && setOwner(i.owner_id))} onDecline={() => inv.remove(i.owner_id, me.id)} />
+      ))}
+      <RoomView key={owner} {...props} owner={ownerProfile} members={members} invites={inv.invites} inv={inv} onLeft={() => setOwner(me.id)} />
+    </div>
+  )
+}
+
+function RoomChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className={`squish shrink-0 rounded-full px-3.5 py-1.5 text-sm ${active ? 'bg-accent text-white shadow-[0_3px_0_var(--color-accent-deep)]' : 'bg-white/80'}`}>
+      {children}
+    </button>
+  )
+}
+
+function InviteBanner({ from, onAccept, onDecline }: { from: Profile; onAccept: () => void; onDecline: () => void }) {
+  return (
+    <div className="pop mx-4 mt-3 flex items-center gap-3 rounded-3xl border-2 border-white bg-white/90 px-3 py-2.5 shadow-sm">
+      <Avatar look={from.emoji} size={40} headOnly />
+      <p className="min-w-0 flex-1 text-sm leading-snug">
+        <b>{from.nickname}</b>님이 방에 초대했어요
+      </p>
+      <button onClick={onAccept} className="squish rounded-full bg-accent px-3 py-1.5 text-xs text-white">
+        수락
+      </button>
+      <button onClick={onDecline} className="squish rounded-full bg-[#F1EEF6] px-3 py-1.5 text-xs text-ink-soft">
+        거절
+      </button>
+    </div>
+  )
+}
+
+type ViewProps = Props & {
+  owner: Profile
+  members: Profile[]
+  invites: RoomInvite[]
+  inv: ReturnType<typeof useRoomInvites>
+  onLeft: () => void
+}
+
+function RoomView(p: ViewProps) {
+  const isOwner = p.owner.id === p.me.id
+  const { data, status: saveStatus, update, save } = useRoom(p.owner.id, isOwner)
+  if (!data)
+    return (
+      <div className="px-2 pt-3">
+        <div className="grid aspect-[5/4] place-items-center rounded-3xl border-2 border-white bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
+      </div>
+    )
+  return <LiveRoom {...p} data={data} isOwner={isOwner} saveStatus={saveStatus} update={update} save={save} />
+}
+
+function LiveRoom({
+  me,
+  profiles,
+  now,
+  onChangeStatus,
+  onGreet,
+  onKick,
+  owner,
+  members,
+  invites,
+  inv,
+  onLeft,
+  data,
+  isOwner,
+  saveStatus,
+  update,
+  save,
+}: ViewProps & {
+  data: RoomData
+  isOwner: boolean
+  saveStatus: string
+  update: (fn: (d: RoomData) => RoomData) => void
+  save: () => void
+}) {
   const [editing, setEditing] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [profileId, setProfileId] = useState<string | null>(null)
   const [statusOpen, setStatusOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
   const [confirmKick, setConfirmKick] = useState(false)
   const [kickError, setKickError] = useState('')
+  const [confirmLeave, setConfirmLeave] = useState(false)
 
-  const friends = useMemo(
-    () =>
-      profiles
-        .filter((p) => p.id !== me.id)
-        .sort((a, b) => Number(isOnline(b, now)) - Number(isOnline(a, now)) || a.created_at.localeCompare(b.created_at)),
-    [profiles, me.id, now],
-  )
+  const spotOf = (id: string, i: number) => (id === owner.id ? data.char : data.guests[id] ?? defaultSpot(i))
+  const myStart = useMemo(() => spotOf(me.id, Math.max(0, members.findIndex((m) => m.id === me.id) - 1)), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useRoomLive(owner.id, me.id, myStart)
 
-  const people: Person[] = useMemo(() => {
-    if (!data) return []
-    const list: Person[] = [
-      { id: me.id, look: parseLook(me.emoji), status: me.status, name: me.nickname, u: data.char.u, v: data.char.v, me: true, admin: me.is_admin },
-    ]
-    friends.forEach((f, i) => {
-      const pos = data.guests[f.id] ?? defaultSpot(i)
-      list.push({ id: f.id, look: parseLook(f.emoji), status: f.status, name: f.nickname, u: pos.u, v: pos.v, online: isOnline(f, now), admin: f.is_admin })
-    })
-    return list
-  }, [data, me, friends, now])
+  const people: Person[] = members.map((m, i) => {
+    const present = live.here.has(m.id)
+    const w = present ? live.walkers[m.id] : undefined
+    const pos = w ?? spotOf(m.id, Math.max(0, i - 1))
+    return {
+      id: m.id,
+      look: parseLook(m.emoji),
+      status: m.status,
+      name: m.nickname,
+      u: pos.u,
+      v: pos.v,
+      me: m.id === me.id,
+      online: present,
+      admin: m.is_admin,
+      walking: w?.walking,
+      face: w?.face,
+    }
+  })
 
-  const onlineCount = friends.filter((p) => isOnline(p, now)).length + 1
+  function walk(u: number, v: number) {
+    live.walkTo(u, v)
+    // 마지막 자리 기억 (다음에 들어왔을 때 / 다른 사람이 볼 때)
+    update((d) => (isOwner ? { ...d, char: { u, v } } : { ...d, guests: { ...d.guests, [me.id]: { u, v } } }))
+  }
+
+  const presentCount = members.filter((m) => live.here.has(m.id)).length
   const myStatus = statusOf(me.status)
-  const sel = profileId ? profiles.find((p) => p.id === profileId) ?? null : null
-
+  const sel = profileId ? members.find((x) => x.id === profileId) ?? profiles.find((x) => x.id === profileId) ?? null : null
+  const friends = profiles.filter((x) => x.id !== me.id)
+  const stateOf = (id: string) => invites.find((i) => i.owner_id === me.id && i.member_id === id)?.status
   const saveText =
     saveStatus === 'saving' ? '저장 중…' : saveStatus === 'saved' ? '저장됨 ✓' : saveStatus === 'error' ? '저장 실패 · 다시 시도' : '자동 저장'
 
   return (
-    <div className="flex h-full flex-col bg-gradient-to-b from-[var(--bg-warm)] to-[var(--bg-cool)]">
-      <header className="flex items-center justify-between gap-2 px-5 pb-2 pt-5">
+    <>
+      <header className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
         <div className="min-w-0">
-          <h1 className="font-cute text-2xl leading-tight">마이룸</h1>
+          <h1 className="font-cute text-2xl leading-tight">{isOwner ? '마이룸' : `${owner.nickname}의 방`}</h1>
           <p className="truncate text-sm text-ink-soft">
-            {me.nickname}의 방 · 친구 {friends.length}명 · <span className="text-[#3DBE7A]">●</span> {onlineCount}명
+            함께하는 사람 {members.length}명 · <span className="text-[#3DBE7A]">●</span> 지금 방에 {presentCount}명
           </p>
         </div>
         <button
@@ -82,34 +206,28 @@ export default function Plaza({ me, profiles, now, onChangeStatus, onGreet, onKi
 
       <div className="px-2">
         <div className="overflow-hidden rounded-3xl border-2 border-white shadow-[0_8px_24px_rgba(120,110,170,0.15)]">
-          {data ? (
-            <RoomScene
-              data={data}
-              people={people}
-              editable={editing}
-              selected={selected}
-              onSelect={setSelected}
-              onMoveItem={(id, u, v) => update((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, u, v } : i)) }))}
-              onMovePerson={(id, u, v) =>
-                update((d) => (id === me.id ? { ...d, char: { u, v } } : { ...d, guests: { ...d.guests, [id]: { u, v } } }))
-              }
-              onTapPerson={(id) => {
-                if (editing) return
-                setProfileId(id)
-                setConfirmKick(false)
-                setKickError('')
-              }}
-              crop
-              className="block aspect-[5/4] h-auto w-full"
-            />
-          ) : (
-            <div className="grid aspect-[5/4] place-items-center bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
-          )}
+          <RoomScene
+            data={data}
+            people={people}
+            editable={editing}
+            selected={selected}
+            onSelect={setSelected}
+            onMoveItem={(id, u, v) => update((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, u, v } : i)) }))}
+            onTapFloor={walk}
+            onTapPerson={(id) => {
+              if (editing) return
+              setProfileId(id)
+              setConfirmKick(false)
+              setKickError('')
+            }}
+            crop
+            className="block aspect-[5/4] h-auto w-full"
+          />
         </div>
       </div>
 
       <div className="no-scrollbar mt-3 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        {data && editing ? (
+        {editing ? (
           <RoomEditor
             data={data}
             update={update}
@@ -128,26 +246,76 @@ export default function Plaza({ me, profiles, now, onChangeStatus, onGreet, onKi
                   setEditing(true)
                   setSelected(null)
                 }}
-                disabled={!data}
-                className="squish flex-1 rounded-2xl bg-accent py-3 font-cute text-white shadow-[0_4px_0_var(--color-accent-deep)] disabled:opacity-50"
+                className="squish flex-1 rounded-2xl bg-accent py-3 font-cute text-white shadow-[0_4px_0_var(--color-accent-deep)]"
               >
-                🛋️ 방 꾸미기
+                🛋️ {isOwner ? '방 꾸미기' : '같이 꾸미기'}
               </button>
+              {isOwner ? (
+                <button onClick={() => setInviteOpen(true)} className="squish flex-1 rounded-2xl bg-white py-3 font-cute text-ink shadow-sm">
+                  👋 친구 초대
+                </button>
+              ) : (
+                <button
+                  onClick={async () => {
+                    if (!confirmLeave) return setConfirmLeave(true)
+                    if (await inv.remove(owner.id, me.id)) onLeft()
+                  }}
+                  className={`squish flex-1 rounded-2xl py-3 font-cute shadow-sm ${confirmLeave ? 'bg-[#E25A6A] text-white' : 'bg-white text-ink'}`}
+                >
+                  {confirmLeave ? '정말 나갈까요?' : '🚪 방 나가기'}
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <p className="text-xs leading-relaxed text-ink-soft">
+                바닥을 누르면 그쪽으로 걸어가요.
+                {isOwner && members.length <= 1 ? ' 친구를 초대하면 같은 방에서 함께 돌아다닐 수 있어요.' : ' 같은 방에 들어온 친구는 실시간으로 함께 움직여요.'}
+              </p>
               <button
                 onClick={() => saveStatus === 'error' && save()}
-                className={`rounded-2xl px-3 py-3 text-xs ${saveStatus === 'error' ? 'bg-[#E25A6A] text-white' : 'bg-white text-ink-soft'}`}
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] ${saveStatus === 'error' ? 'bg-[#E25A6A] text-white' : 'bg-white text-ink-soft'}`}
               >
                 {saveText}
               </button>
             </div>
-            <p className="mt-3 text-center text-xs leading-relaxed text-ink-soft">
-              {friends.length === 0
-                ? '아직 친구가 없어요. 나 탭에서 친구 코드로 친구를 추가하면 내 방에 놀러 와요!'
-                : '캐릭터를 끌어서 자리를 옮기고, 친구를 누르면 프로필과 1:1 채팅을 열 수 있어요.'}
-            </p>
           </section>
         )}
       </div>
+
+      {inviteOpen && (
+        <Sheet onClose={() => setInviteOpen(false)}>
+          <h2 className="mb-1 text-center font-cute text-xl">내 방에 친구 초대</h2>
+          <p className="mb-4 text-center text-xs text-ink-soft">친구가 수락하면 내 방에서 함께 돌아다니고 같이 꾸밀 수 있어요.</p>
+          {friends.length === 0 ? (
+            <p className="py-6 text-center text-sm text-ink-soft">아직 친구가 없어요. [친구] 탭에서 먼저 친구를 추가해 주세요.</p>
+          ) : (
+            <ul className="flex flex-col gap-2 pb-4">
+              {friends.map((f) => {
+                const st = stateOf(f.id)
+                return (
+                  <li key={f.id} className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2">
+                    <Avatar look={f.emoji} size={40} headOnly />
+                    <span className="min-w-0 flex-1 truncate">{f.nickname}</span>
+                    {!st ? (
+                      <button onClick={() => inv.invite(f.id)} className="squish rounded-full bg-accent px-3 py-1.5 text-xs text-white">
+                        초대하기
+                      </button>
+                    ) : st === 'pending' ? (
+                      <button onClick={() => inv.remove(me.id, f.id)} className="squish rounded-full bg-[#F1EEF6] px-3 py-1.5 text-xs text-ink-soft">
+                        수락 대기 · 취소
+                      </button>
+                    ) : (
+                      <button onClick={() => inv.remove(me.id, f.id)} className="squish rounded-full bg-white px-3 py-1.5 text-xs text-[#E25A6A] shadow-sm">
+                        함께하는 중 · 내보내기
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Sheet>
+      )}
 
       {sel && (
         <Sheet onClose={() => setProfileId(null)}>
@@ -214,6 +382,6 @@ export default function Plaza({ me, profiles, now, onChangeStatus, onGreet, onKi
           </div>
         </Sheet>
       )}
-    </div>
+    </>
   )
 }

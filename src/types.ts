@@ -25,7 +25,7 @@ export type Message = {
   created_at: string
 }
 
-export type Tab = 'plaza' | 'chat' | 'me'
+export type Tab = 'plaza' | 'chat' | 'friends' | 'me'
 
 export const STATUSES = [
   { id: 'rest', label: '쉬는 중', icon: '☕' },

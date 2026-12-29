@@ -3,7 +3,8 @@ import type { Tab } from '../types'
 const ITEMS: { id: Tab; label: string; icon: string }[] = [
   { id: 'plaza', label: '마이룸', icon: '🏠' },
   { id: 'chat', label: '채팅', icon: '💬' },
-  { id: 'me', label: '나', icon: '🧸' },
+  { id: 'friends', label: '친구', icon: '🧑‍🤝‍🧑' },
+  { id: 'me', label: '설정', icon: '⚙️' },
 ]
 
 export default function BottomNav({ tab, unread, onChange }: { tab: Tab; unread: number; onChange: (t: Tab) => void }) {
@@ -16,7 +17,7 @@ export default function BottomNav({ tab, unread, onChange }: { tab: Tab; unread:
             <button
               key={it.id}
               onClick={() => onChange(it.id)}
-              className={`squish relative flex w-[4.5rem] flex-col items-center rounded-2xl py-1.5 ${active ? 'bg-[var(--accent-soft)]' : ''}`}
+              className={`squish relative flex w-[4.25rem] flex-col items-center rounded-2xl py-1.5 ${active ? 'bg-[var(--accent-soft)]' : ''}`}
             >
               <span className={`text-2xl transition-transform ${active ? 'scale-110' : 'opacity-70 grayscale-[40%]'}`}>{it.icon}</span>
               <span className={`font-cute text-xs ${active ? 'text-accent-deep' : 'text-ink-soft'}`}>{it.label}</span>

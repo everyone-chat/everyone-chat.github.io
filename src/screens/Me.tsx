@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import ProfileEditor from '../components/ProfileEditor'
-import FriendsPanel from '../components/FriendsPanel'
 import AccountPanel from '../components/AccountPanel'
 import PushPanel from '../components/PushPanel'
 import Guide from '../guide/Guide'
 import { PUSH_READY } from '../config'
 import { STATUSES, type Profile } from '../types'
+
+type Sub = 'profile' | 'account' | 'push' | 'view' | 'guide'
+const SUBTABS: { id: Sub; label: string }[] = [
+  { id: 'profile', label: '🧸 프로필' },
+  { id: 'account', label: '🔑 계정' },
+  { id: 'push', label: '🔔 알림' },
+  { id: 'view', label: '🎨 화면' },
+  { id: 'guide', label: '📖 가이드' },
+]
 
 type Props = {
   me: Profile
@@ -26,7 +34,7 @@ type Props = {
   settingsPanel?: React.ReactNode
 }
 
-export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, onLeave, friends, allMembers, onSetCode, onAddFriend, onRemoveFriend, onKick, banned, onUnban, onPurge, onSetInvite, settingsPanel }: Props) {
+export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, onLeave, settingsPanel }: Props) {
   const [adminOpen, setAdminOpen] = useState(false)
   const [adminCode, setAdminCode] = useState('')
   const [adminNotice, setAdminNotice] = useState('')
@@ -37,6 +45,7 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
   const [color, setColor] = useState(me.color)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
+  const [sub, setSub] = useState<Sub>('profile')
 
   const dirty = nickname.trim() !== me.nickname || emoji !== me.emoji || color !== me.color
 
@@ -54,8 +63,20 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
   return (
     <div className="no-scrollbar h-full overflow-y-auto bg-gradient-to-b from-[var(--bg-warm)] to-[var(--bg-cool)]">
       <div className="mx-auto max-w-md px-5 pb-12 pt-7">
-        <h1 className="mb-6 font-cute text-2xl">나</h1>
+        <h1 className="mb-4 font-cute text-2xl">설정</h1>
+        <div className="no-scrollbar sticky top-0 z-10 -mx-5 mb-5 flex gap-1.5 overflow-x-auto bg-[var(--bg-warm)]/90 px-5 py-2 backdrop-blur">
+          {SUBTABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setSub(t.id)}
+              className={`squish shrink-0 rounded-full px-3.5 py-2 text-sm ${sub === t.id ? 'bg-accent text-white shadow-[0_3px_0_var(--color-accent-deep)]' : 'bg-white/80 text-ink'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
 
+        {sub === 'profile' && (<>
         <section className="rounded-[28px] border-2 border-white bg-white/70 px-5 py-6 shadow-[0_8px_24px_rgba(120,110,170,0.1)]">
           <ProfileEditor
             nickname={nickname}
@@ -78,19 +99,6 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
           {notice && <p className="mt-2 text-center text-sm text-ink-soft">{notice}</p>}
         </section>
 
-        <FriendsPanel
-          me={me}
-          friends={friends}
-          allMembers={allMembers}
-          onSetCode={onSetCode}
-          onAdd={onAddFriend}
-          onRemove={onRemoveFriend}
-          onKick={onKick}
-          banned={banned}
-          onUnban={onUnban}
-          onPurge={onPurge}
-          onSetInvite={onSetInvite}
-        />
 
         <section className="mt-7 rounded-[28px] border-2 border-white bg-white/70 px-5 py-6">
           <h2 className="mb-4 font-cute text-lg">지금 나는…</h2>
@@ -109,6 +117,11 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
             ))}
           </div>
         </section>
+
+        </>)}
+
+        {sub === 'account' && (<>
+        <AccountPanel />
 
         <section className="mt-7 rounded-[28px] border-2 border-white bg-white/70 px-5 py-6">
           {me.is_admin ? (
@@ -147,28 +160,6 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
           {adminNotice && <p className="mt-2 text-center text-sm text-accent-deep">{adminNotice}</p>}
         </section>
 
-        <AccountPanel />
-
-        {PUSH_READY && <PushPanel />}
-
-        {settingsPanel}
-
-        <section className="mt-7 rounded-[28px] border-2 border-white bg-white/70 px-4 py-5">
-          <div className="mb-3 flex items-center gap-2 px-1">
-            <h2 className="flex-1 font-cute text-lg">📖 사용 가이드</h2>
-            <button
-              onClick={() => {
-                const u = `${location.origin}${location.pathname}#guide`
-                navigator.clipboard?.writeText(u).then(() => alert('가이드북 주소를 복사했어요. 친구에게 보내 주세요.'))
-              }}
-              className="squish rounded-full bg-white px-3 py-1.5 text-xs"
-            >
-              🔗 주소 복사
-            </button>
-          </div>
-          <Guide compact />
-        </section>
-
         <button
           onClick={async () => {
             if (!confirmLeave) return setConfirmLeave(true)
@@ -188,10 +179,31 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
           </p>
         )}
 
-        <p className="mt-7 px-2 text-xs leading-relaxed text-ink-soft">
-          계정은 이 브라우저에 저장돼 있어요. 브라우저 기록·사이트 데이터를 지우거나 다른 기기·다른 브라우저로 들어오면 새 친구로 다시
-          입장하게 돼요.
-        </p>
+        </>)}
+
+        {sub === 'push' && (PUSH_READY ? <PushPanel /> : <p className="text-center text-sm text-ink-soft">알림을 쓸 수 없어요.</p>)}
+
+        {sub === 'view' && settingsPanel}
+
+        {sub === 'guide' && (
+
+        <section className="rounded-[28px] border-2 border-white bg-white/70 px-4 py-5">
+          <div className="mb-3 flex items-center gap-2 px-1">
+            <h2 className="flex-1 font-cute text-lg">📖 사용 가이드</h2>
+            <button
+              onClick={() => {
+                const u = `${location.origin}${location.pathname}#guide`
+                navigator.clipboard?.writeText(u).then(() => alert('가이드북 주소를 복사했어요. 친구에게 보내 주세요.'))
+              }}
+              className="squish rounded-full bg-white px-3 py-1.5 text-xs"
+            >
+              🔗 주소 복사
+            </button>
+          </div>
+          <Guide compact />
+        </section>
+        )}
+
       </div>
     </div>
   )

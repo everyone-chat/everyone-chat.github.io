@@ -125,3 +125,7 @@
 }
 /* 꾹 눌러서 지우기: 길게 누를 때 기본 복사·저장 메뉴가 뜨지 않게 */
 .no-callout { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* 방에서 걸을 때 통통 */
+@keyframes walk-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4%) } }
+.walk-bob { animation: walk-bob 0.32s ease-in-out infinite; }

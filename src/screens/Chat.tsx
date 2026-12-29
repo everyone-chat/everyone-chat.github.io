@@ -4,7 +4,7 @@ import Avatar from '../components/Avatar'
 import ChatImage, { GalleryThumb } from '../components/ChatImage'
 import ZoomView from '../components/ZoomView'
 import { LinkSheet, LinkText } from '../components/LinkText'
-import { MAX_FILE_MB, MAX_VIDEO_MB, copyImage, fileKind, fileSizeText, imageUrl, isAudioPath, isImagePath, isMediaPath, isVideoFile, isVideoPath } from '../images'
+import { MAX_FILE_MB, MAX_VIDEO_MB, copyImage, saveMedia, fileKind, fileSizeText, imageUrl, isAudioPath, isImagePath, isMediaPath, isVideoFile, isVideoPath } from '../images'
 import FileCard, { fileIcon } from '../components/FileCard'
 import FileViewer from '../components/FileViewer'
 import type { ChatSkin } from '../settings'
@@ -90,9 +90,17 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   async function copyPhoto(path: string) {
-    const ok = await copyImage(path)
-    setNotice(ok ? '📋 사진을 복사했어요. 붙여넣기로 쓸 수 있어요.' : '이 브라우저는 사진 복사를 지원하지 않아요.')
-    window.setTimeout(() => setNotice(''), 2500)
+    // 안내 문구 없이 조용히 복사
+    await copyImage(path)
+  }
+  const fileNameOf = (m: Message) => {
+    const p = m.image_path ?? ''
+    const ext = p.split('.').pop() || 'jpg'
+    return m.file_name || `모두의채팅_${new Date(m.created_at).toISOString().slice(0, 10)}_${m.id}.${ext}`
+  }
+  async function save(m: Message) {
+    if (!m.image_path) return
+    if (!(await saveMedia(m.image_path, fileNameOf(m)))) setError('저장에 실패했어요.')
   }
   const [attachMenu, setAttachMenu] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -117,11 +125,13 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
     pressTimer.current = null
     pressStart.current = null
   }
+  const copied = useRef(false)
   const pressProps = (id: number, can: boolean, onHoldRelease?: () => void) =>
     can || onHoldRelease
       ? {
           onPointerDown: (e: React.PointerEvent) => {
             longPressed.current = false
+            copied.current = false
             if (e.pointerType === 'mouse') return
             pressStart.current = { x: e.clientX, y: e.clientY }
             pressTimer.current = window.setTimeout(() => {
@@ -136,8 +146,18 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           },
           onPointerUp: () => {
             // 꾹 눌렀다 떼는 순간 복사 (브라우저는 손 뗄 때만 클립보드 쓰기를 허락함)
-            if (longPressed.current && onHoldRelease) onHoldRelease()
+            if (longPressed.current && onHoldRelease && !copied.current) {
+              copied.current = true
+              onHoldRelease()
+            }
             cancelPress()
+          },
+          // 일부 휴대폰은 꾹 누르면 pointerup 대신 touchend만 옴
+          onTouchEnd: () => {
+            if (longPressed.current && onHoldRelease && !copied.current) {
+              copied.current = true
+              onHoldRelease()
+            }
           },
           onPointerCancel: cancelPress,
           onPointerLeave: cancelPress,
@@ -598,7 +618,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
                       (isMediaPath(m.image_path) ? (
                         <ChatImage path={m.image_path} onOpen={(url) => { setConfirmDel(false); setViewer({ url, msg: m }) }} />
                       ) : (
-                        <FileCard path={m.image_path} name={m.file_name ?? ''} size={m.file_size} mine={mine} onOpen={() => setFileView({ path: m.image_path!, name: m.file_name || '파일' })} />
+                        <FileCard path={m.image_path} name={m.file_name ?? ''} size={m.file_size} mine={mine} onOpen={() => setFileView({ path: m.image_path!, name: m.file_name || '파일' })} onSave={me.is_admin ? () => save(m) : undefined} />
                       ))}
                     {m.content && (
                     <p
@@ -807,6 +827,11 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
       {viewer && (
         <div className="fade-in fixed inset-0 z-50 flex flex-col bg-[#2A2433]/90">
           <div className="flex items-center justify-end gap-2 p-3">
+            {me.is_admin && (
+              <button onClick={() => save(viewer.msg)} className="squish mr-auto rounded-full bg-white px-4 py-2 text-sm text-ink">
+                ⬇ 저장
+              </button>
+            )}
             {canDelete(viewer.msg) && (
               <button
                 onClick={async () => {

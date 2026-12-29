@@ -84,6 +84,22 @@ export async function signedUrl(path: string, name?: string) {
   const u = (await s.json()).url as string
   return name ? `${u}&dl=${encodeURIComponent(name)}` : u
 }
+/** 마스터 전용: 사진·동영상·파일을 기기에 저장 */
+export async function saveMedia(path: string, name: string) {
+  let href: string | null = null
+  if (isImagePath(path)) href = await imageUrl(path)
+  else href = await signedUrl(path, name)
+  if (!href) return false
+  const a = document.createElement('a')
+  a.href = href
+  a.download = name
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  return true
+}
+
 /** 파일 내용을 이 기기 메모리로만 받기 (앱 안에서 보기용, 저장 안 함) */
 export async function fetchFileBytes(path: string): Promise<ArrayBuffer | null> {
   if (!MEDIA_URL) return null

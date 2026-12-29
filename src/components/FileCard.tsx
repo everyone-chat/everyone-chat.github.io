@@ -13,7 +13,7 @@ const ICON: [RegExp, string][] = [
 export const fileIcon = (name: string) => ICON.find(([re]) => re.test(name))?.[1] ?? '📄'
 
 /** 채팅 속 파일: 음성은 그 자리에서 재생, PDF·텍스트는 앱 안에서 보기 (내려받기는 막음) */
-export default function FileCard({ path, name, size, mine, onOpen }: { path: string; name: string; size?: number | null; mine: boolean; onOpen: () => void }) {
+export default function FileCard({ path, name, size, mine, onOpen, onSave }: { path: string; name: string; size?: number | null; mine: boolean; onOpen: () => void; onSave?: () => void }) {
   const [audio, setAudio] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -57,6 +57,11 @@ export default function FileCard({ path, name, size, mine, onOpen }: { path: str
           {audioFile && (
             <button type="button" disabled={busy} onClick={play} className="squish flex-1 rounded-full bg-accent px-3 py-1.5 text-xs text-white disabled:opacity-60">
               ▶ 듣기
+            </button>
+          )}
+          {onSave && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); onSave() }} className="squish flex-1 rounded-full bg-white px-3 py-1.5 text-xs text-ink shadow-sm">
+              ⬇ 저장
             </button>
           )}
           {!audioFile && (

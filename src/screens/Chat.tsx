@@ -96,7 +96,11 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
   const fileNameOf = (m: Message) => {
     const p = m.image_path ?? ''
     const ext = p.split('.').pop() || 'jpg'
-    return m.file_name || `모두의채팅_${new Date(m.created_at).toISOString().slice(0, 10)}_${m.id}.${ext}`
+    if (m.file_name) return m.file_name
+    // 휴대폰 카메라 사진처럼 평범한 이름 (보낸 시각)
+    const d = new Date(m.created_at)
+    const z = (n: number) => String(n).padStart(2, '0')
+    return `${isVideoPath(p) ? 'VID' : 'IMG'}_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`
   }
   async function save(m: Message) {
     if (!m.image_path) return

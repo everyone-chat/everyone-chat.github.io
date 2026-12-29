@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
-import { DEFAULT_ROOM, sanitizeRoom, type RoomData } from './catalog'
+import { DEFAULT_WORLD as DEFAULT_ROOM, sanitizeWorld as sanitizeRoom, type WorldData as RoomData } from '../world/catalog'
 
 export type SaveStatus = 'loading' | 'idle' | 'saving' | 'saved' | 'error'
 

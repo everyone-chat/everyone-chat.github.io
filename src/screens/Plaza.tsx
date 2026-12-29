@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
-import RoomScene, { defaultSpot, type Person } from '../room/RoomScene'
-import RoomEditor from '../room/RoomEditor'
+import WorldScene, { type WPerson } from '../world/WorldScene'
+import WorldEditor from '../world/WorldEditor'
+import { spotFor, type WorldData as RoomData } from '../world/catalog'
 import { useRoom } from '../room/useRoom'
 import { useRoomInvites, type RoomInvite } from '../room/useRoomInvites'
 import { useRoomLive } from '../room/useRoomLive'
-import type { RoomData } from '../room/catalog'
-import { parseLook } from '../look'
+import { parseMomo } from '../momo/look'
 import Icon from '../components/Icon'
 import { STATUSES, isOnline, statusOf, type Profile } from '../types'
 
@@ -111,7 +111,7 @@ function RoomView(p: ViewProps) {
   if (!data)
     return (
       <div className="px-2 pt-3">
-        <div className="grid aspect-[5/4] place-items-center rounded-3xl border-2 border-white bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
+        <div className="grid aspect-[4/5] place-items-center rounded-3xl border-2 border-white bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
       </div>
     )
   return <LiveRoom {...p} data={data} isOwner={isOwner} saveStatus={saveStatus} update={update} save={save} />
@@ -150,17 +150,17 @@ function LiveRoom({
   const [kickError, setKickError] = useState('')
   const [confirmLeave, setConfirmLeave] = useState(false)
 
-  const spotOf = (id: string, i: number) => (id === owner.id ? data.char : data.guests[id] ?? defaultSpot(i))
+  const spotOf = (id: string, i: number) => data.pos[id] ?? spotFor(i)
   const myStart = useMemo(() => spotOf(me.id, Math.max(0, members.findIndex((m) => m.id === me.id) - 1)), []) // eslint-disable-line react-hooks/exhaustive-deps
   const live = useRoomLive(owner.id, me.id, myStart)
 
-  const people: Person[] = members.map((m, i) => {
+  const people: WPerson[] = members.map((m, i) => {
     const present = live.here.has(m.id)
     const w = present ? live.walkers[m.id] : undefined
     const pos = w ?? spotOf(m.id, Math.max(0, i - 1))
     return {
       id: m.id,
-      look: parseLook(m.emoji),
+      look: parseMomo(m.emoji),
       status: m.status,
       name: m.nickname,
       u: pos.u,
@@ -170,13 +170,14 @@ function LiveRoom({
       admin: m.is_admin,
       walking: w?.walking,
       face: w?.face,
+      dir: w?.dir,
     }
   })
 
   function walk(u: number, v: number) {
     live.walkTo(u, v)
     // 마지막 자리 기억 (다음에 들어왔을 때 / 다른 사람이 볼 때)
-    update((d) => (isOwner ? { ...d, char: { u, v } } : { ...d, guests: { ...d.guests, [me.id]: { u, v } } }))
+    update((d) => ({ ...d, pos: { ...d.pos, [me.id]: { u, v } } }))
   }
 
   const presentCount = members.filter((m) => live.here.has(m.id)).length
@@ -207,13 +208,22 @@ function LiveRoom({
 
       <div className="px-2">
         <div className="overflow-hidden rounded-3xl border-2 border-white shadow-[0_8px_24px_rgba(120,110,170,0.15)]">
-          <RoomScene
+          <WorldScene
             data={data}
             people={people}
             editable={editing}
             selected={selected}
             onSelect={setSelected}
-            onMoveItem={(id, u, v) => update((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, u, v } : i)) }))}
+            onMoveItem={(id, x, y) =>
+              update((d) => ({
+                ...d,
+                items: d.items.map((i) => {
+                  if (i.id !== id) return i
+                  const wall = i.kind === 'clock' || i.kind === 'frame' || i.kind === 'wallShelf'
+                  return { ...i, x: Math.min(770, Math.max(30, x)), y: wall ? Math.min(260, Math.max(60, y)) : Math.min(990, Math.max(330, y)) }
+                }),
+              }))
+            }
             onTapFloor={walk}
             onTapPerson={(id) => {
               if (editing) return
@@ -221,15 +231,14 @@ function LiveRoom({
               setConfirmKick(false)
               setKickError('')
             }}
-            crop
-            className="block aspect-[5/4] h-auto w-full"
+            className="block aspect-[4/5] h-auto w-full"
           />
         </div>
       </div>
 
       <div className="no-scrollbar mt-3 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {editing ? (
-          <RoomEditor
+          <WorldEditor
             data={data}
             update={update}
             selected={selected}

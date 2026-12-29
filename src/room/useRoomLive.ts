@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 
 type Pos = { u: number; v: number }
-export type Walker = Pos & { walking: boolean; face: number }
+export type Walker = Pos & { walking: boolean; face: number; dir?: 'F' | 'B' | 'S' }
 
 const SPEED = 0.42 // 1초에 바닥 폭의 42%
 
@@ -39,7 +39,10 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos) {
           continue
         }
         const step = Math.min(1, (SPEED * dt) / d)
-        pos.current[id] = { u: p.u + dx * step, v: p.v + dv * step, walking: true, face: Math.abs(dx) > 0.002 ? Math.sign(dx) : p.face }
+        // 방향: 화면 비율(바닥 660 x 600) 기준으로 옆/앞/뒤
+        const sx = Math.abs(dx) * 660, sy = Math.abs(dv) * 600
+        const dir = sx > sy * 1.1 ? 'S' : dv > 0 ? 'F' : 'B'
+        pos.current[id] = { u: p.u + dx * step, v: p.v + dv * step, walking: true, face: Math.abs(dx) > 0.002 ? Math.sign(dx) : p.face, dir }
         changed = true
       }
       if (changed) setWalkers({ ...pos.current })

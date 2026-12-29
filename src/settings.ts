@@ -13,7 +13,18 @@ export type Settings = {
   theme: ThemeId
   /** 채팅방 모양 */
   chatSkin: ChatSkin
+  /** 시크릿 모드 때 보일 화면 */
+  secretSkin: SecretSkin
 }
+
+export type SecretSkin = 'sheet' | 'news' | 'study' | 'recipe' | 'budget'
+export const SECRET_SKINS: { id: SecretSkin; label: string }[] = [
+  { id: 'sheet', label: '▦ 업무 표' },
+  { id: 'news', label: '📰 뉴스' },
+  { id: 'study', label: '✎ 공부 노트' },
+  { id: 'recipe', label: '🍳 레시피' },
+  { id: 'budget', label: '₩ 가계부' },
+]
 
 export type ChatSkin = 'bubble' | 'sheet' | 'mail'
 export const CHAT_SKINS: { id: ChatSkin; label: string; desc: string }[] = [
@@ -56,7 +67,7 @@ export const SIZE_OPTIONS: { id: ViewSize; label: string; desc: string }[] = [
 export const SECRET_MINUTES = [1, 3, 5, 10, 30]
 
 const KEY = 'bondee-settings'
-const DEFAULT: Settings = { size: 'normal', secretOn: false, secretMinutes: 5, theme: 'pink', chatSkin: 'bubble' }
+const DEFAULT: Settings = { size: 'normal', secretOn: false, secretMinutes: 5, theme: 'pink', chatSkin: 'bubble', secretSkin: 'sheet' }
 
 export function read(): Settings {
   try {
@@ -67,6 +78,7 @@ export function read(): Settings {
       secretMinutes: SECRET_MINUTES.includes(raw.secretMinutes) ? raw.secretMinutes : DEFAULT.secretMinutes,
       theme: THEMES.some((t) => t.id === raw.theme) ? raw.theme : DEFAULT.theme,
       chatSkin: CHAT_SKINS.some((t) => t.id === raw.chatSkin) ? raw.chatSkin : DEFAULT.chatSkin,
+      secretSkin: SECRET_SKINS.some((t) => t.id === raw.secretSkin) ? raw.secretSkin : DEFAULT.secretSkin,
     }
   } catch {
     return DEFAULT

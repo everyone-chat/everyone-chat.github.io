@@ -1,4 +1,4 @@
-import { CHAT_SKINS, SECRET_MINUTES, SIZE_OPTIONS, THEMES, type Settings } from '../settings'
+import { CHAT_SKINS, SECRET_MINUTES, SECRET_SKINS, SIZE_OPTIONS, THEMES, type Settings } from '../settings'
 
 type Props = {
   settings: Settings
@@ -64,7 +64,7 @@ export default function ViewSettings({ settings, update, onSecretNow }: Props) {
       <div className="mb-2 flex items-center justify-between">
         <div>
           <span className="block text-sm">시크릿 모드</span>
-          <span className="text-xs text-ink-soft">아무 조작이 없으면 업무용 표 화면으로 바뀌어요</span>
+          <span className="text-xs text-ink-soft">아무 조작이 없으면 아래에서 고른 화면으로 바뀌어요</span>
         </div>
         <button
           role="switch"
@@ -74,6 +74,18 @@ export default function ViewSettings({ settings, update, onSecretNow }: Props) {
         >
           <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${settings.secretOn ? 'left-6' : 'left-1'}`} />
         </button>
+      </div>
+      <span className="mb-1.5 block text-sm text-ink-soft">바뀔 화면</span>
+      <div className="mb-3 grid grid-cols-3 gap-1.5">
+        {SECRET_SKINS.map((o) => (
+          <button
+            key={o.id}
+            onClick={() => update({ secretSkin: o.id })}
+            className={`squish rounded-2xl py-2 text-xs ${settings.secretSkin === o.id ? 'bg-white shadow-[0_0_0_3px_var(--color-accent)]' : 'bg-white/60'}`}
+          >
+            {o.label}
+          </button>
+        ))}
       </div>
       <span className="mb-1.5 block text-sm text-ink-soft">전환 시간</span>
       <div className="mb-3 grid grid-cols-5 gap-1.5">
@@ -91,7 +103,7 @@ export default function ViewSettings({ settings, update, onSecretNow }: Props) {
       <button onClick={onSecretNow} className="squish w-full rounded-2xl bg-ink py-2.5 text-sm text-white">
         🙈 지금 시크릿 모드로
       </button>
-      <p className="mt-2 text-center text-xs text-ink-soft">돌아올 때는 화면을 더블클릭하거나 Esc 키를 누르세요.</p>
+      <p className="mt-2 text-center text-xs text-ink-soft">돌아올 때는 화면을 두 번 톡톡 누르거나(PC는 더블클릭) Esc 키를 누르세요.</p>
     </section>
   )
 }

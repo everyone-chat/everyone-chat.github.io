@@ -519,7 +519,7 @@ export default function App() {
 
   return (
     <>
-    {secret && <SecretScreen onExit={() => setSecret(false)} />}
+    {secret && <SecretScreen skin={settings.secretSkin} onExit={() => setSecret(false)} />}
     <CallScreen state={call.state} onAccept={call.accept} onDecline={call.decline} onHangup={call.hangup} onMute={call.toggleMute} onSpeaker={call.toggleSpeaker} />
     <div className={`fixed inset-x-0 top-0 mx-auto flex h-[var(--app-h,100dvh)] max-w-md flex-col bg-white shadow-[0_0_40px_rgba(120,110,170,0.15)] ${FRAME_CLASS[settings.size]}`}>
       <main className="min-h-0 flex-1">

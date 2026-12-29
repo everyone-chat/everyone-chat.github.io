@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 
 type Pos = { u: number; v: number }
-export type Walker = Pos & { walking: boolean; face: number; dir?: 'F' | 'B' | 'S' }
+export type Walker = Pos & { walking: boolean; face: number; dir?: 'F' | 'B' | 'S'; vx?: number; vz?: number }
 
 const SPEED = 0.42 // 1초에 바닥 폭의 42%
 
@@ -11,7 +11,7 @@ const SPEED = 0.42 // 1초에 바닥 폭의 42%
  * - 누가 들어와 있는지(presence)
  * - 바닥을 누르면 그쪽으로 걸어가고, 다른 사람 화면에서도 똑같이 걸어감(broadcast)
  */
-export function useRoomLive(ownerId: string, myId: string, start: Pos) {
+export function useRoomLive(ownerId: string, myId: string, start: Pos, speed = SPEED) {
   const [here, setHere] = useState<Set<string>>(new Set([myId]))
   const [walkers, setWalkers] = useState<Record<string, Walker>>({ [myId]: { ...start, walking: false, face: 1 } })
   const targets = useRef<Record<string, Pos>>({ [myId]: start })
@@ -33,16 +33,16 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos) {
         const d = Math.hypot(dx, dv * 1.2)
         if (d < 0.004) {
           if (p.walking || p.u !== tg.u || p.v !== tg.v) {
-            pos.current[id] = { u: tg.u, v: tg.v, walking: false, face: p.face }
+            pos.current[id] = { u: tg.u, v: tg.v, walking: false, face: p.face, vx: p.vx, vz: p.vz }
             changed = true
           }
           continue
         }
-        const step = Math.min(1, (SPEED * dt) / d)
+        const step = Math.min(1, (speed * dt) / d)
         // 방향: 화면 비율(바닥 660 x 600) 기준으로 옆/앞/뒤
         const sx = Math.abs(dx) * 660, sy = Math.abs(dv) * 600
         const dir = sx > sy * 1.1 ? 'S' : dv > 0 ? 'F' : 'B'
-        pos.current[id] = { u: p.u + dx * step, v: p.v + dv * step, walking: true, face: Math.abs(dx) > 0.002 ? Math.sign(dx) : p.face, dir }
+        pos.current[id] = { u: p.u + dx * step, v: p.v + dv * step, walking: true, face: Math.abs(dx) > 0.002 ? Math.sign(dx) : p.face, dir, vx: dx, vz: dv }
         changed = true
       }
       if (changed) setWalkers({ ...pos.current })

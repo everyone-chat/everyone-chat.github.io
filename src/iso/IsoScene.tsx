@@ -1,0 +1,232 @@
+import { useEffect, useRef, useState } from 'react'
+import { iconSrc } from '../components/Icon'
+import { statusOf } from '../types'
+import { ASSET, CHAR, FURN, ROOM, SEATS, clampFloor, fromScreen, rot, toScreen, type IsoItem, type IsoRoom } from './data'
+
+export type IPerson = {
+  id: string
+  char: string
+  name: string
+  x: number
+  z: number
+  me?: boolean
+  online?: boolean
+  admin?: boolean
+  walking?: boolean
+  /** 마지막으로 움직인 방향 (3D 좌표) */
+  vx?: number
+  vz?: number
+  status?: string
+}
+
+type Props = {
+  data: IsoRoom
+  people: IPerson[]
+  editable?: boolean
+  selected?: string | null
+  onSelect?: (id: string | null) => void
+  onMoveItem?: (id: string, x: number, z: number) => void
+  onTapFloor?: (x: number, z: number) => void
+  onTapPerson?: (id: string) => void
+  /** 이 사람을 따라 화면이 움직임 */
+  followId?: string
+  className?: string
+}
+
+const FRAMES: Record<string, number> = { idle: 10, idleB: 1, walkF: 8, walkB: 8, sit: 1 }
+const FPS: Record<string, number> = { idle: 4, idleB: 1, walkF: 11, walkB: 11, sit: 1 }
+/** 휴대폰 화면에 보이는 방 너비 (전체 1100 중) */
+const VIEW_W = 760
+const VIEW_H = 760
+
+function seatsOf(it: IsoItem) {
+  return (SEATS[it.kind] ?? []).map((s) => {
+    const o = rot(s.x, s.z, it.r)
+    return { x: it.x + o.x, z: it.z + o.z, y: s.y, item: it }
+  })
+}
+
+function useTick() {
+  const [t, setT] = useState(() => performance.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setT(performance.now()), 85)
+    return () => clearInterval(id)
+  }, [])
+  return t
+}
+
+export default function IsoScene({ data, people, editable, selected, onSelect, onMoveItem, onTapFloor, onTapPerson, followId, className }: Props) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const drag = useRef<{ id: string; dx: number; dz: number; pointer: number; sx: number; sy: number; moved: boolean } | null>(null)
+  const now = useTick()
+  const cam = useRef<{ x: number; y: number } | null>(null)
+
+  // 화면이 나를 따라감 (방 밖으로는 안 나감)
+  const me = people.find((p) => p.id === followId)
+  const target = me ? toScreen(me.x, 1.2, me.z) : { x: ROOM.w / 2, y: ROOM.h / 2 }
+  const tx = Math.min(ROOM.w - VIEW_W / 2, Math.max(VIEW_W / 2, target.x))
+  const ty = Math.min(ROOM.h - VIEW_H / 2 - 30, Math.max(VIEW_H / 2 - 60, target.y))
+  if (!cam.current) cam.current = { x: tx, y: ty }
+  cam.current = { x: cam.current.x + (tx - cam.current.x) * 0.18, y: cam.current.y + (ty - cam.current.y) * 0.18 }
+  const vb = `${(cam.current.x - VIEW_W / 2).toFixed(1)} ${(cam.current.y - VIEW_H / 2).toFixed(1)} ${VIEW_W} ${VIEW_H}`
+
+  const toSvg = (e: React.PointerEvent) => {
+    const svg = svgRef.current!
+    const p = svg.createSVGPoint()
+    p.x = e.clientX
+    p.y = e.clientY
+    return p.matrixTransform(svg.getScreenCTM()!.inverse())
+  }
+  const seats = data.items.flatMap(seatsOf)
+
+  const tapAt = (sx: number, sy: number, item?: IsoItem) => {
+    if (!onTapFloor) return
+    if (item && SEATS[item.kind]) {
+      const f = fromScreen(sx, sy)
+      const s = seatsOf(item).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]
+      return onTapFloor(s.x, s.z)
+    }
+    const f = fromScreen(sx, sy)
+    const c = clampFloor(f.x, f.z)
+    onTapFloor(c.x, c.z)
+  }
+
+  const startDrag = (it: IsoItem) => (e: React.PointerEvent) => {
+    e.stopPropagation()
+    const p = toSvg(e)
+    if (!editable) return tapAt(p.x, p.y, it)
+    onSelect?.(it.id)
+    const f = fromScreen(p.x, p.y)
+    drag.current = { id: it.id, dx: it.x - f.x, dz: it.z - f.z, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false }
+    svgRef.current?.setPointerCapture(e.pointerId)
+  }
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.pointer !== e.pointerId) return
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return
+    d.moved = true
+    const p = toSvg(e)
+    const f = fromScreen(p.x, p.y)
+    onMoveItem?.(d.id, f.x + d.dx, f.z + d.dz)
+  }
+  const endDrag = (e: React.PointerEvent) => {
+    if (drag.current?.pointer === e.pointerId) drag.current = null
+  }
+
+  // 앞뒤 순서: x+z가 클수록 화면 앞 (작은 물건은 받침 가구 바로 뒤에 그려지도록 높이 보정)
+  type Obj = { key: number; el: React.ReactNode }
+  const objs: Obj[] = []
+  const rugs: React.ReactNode[] = []
+  for (const it of data.items) {
+    const el = <ItemG key={it.id} it={it} sel={selected === it.id} editable={editable} onDown={startDrag(it)} />
+    if (it.kind === 'Rug') rugs.push(el)
+    else objs.push({ key: it.x + it.z + it.y * 0.9, el })
+  }
+  for (const pr of people) {
+    const seat = !pr.walking ? seats.find((s) => Math.hypot(s.x - pr.x, s.z - pr.z) < 0.12) : undefined
+    objs.push({
+      key: seat ? seat.item.x + seat.item.z + 0.6 : pr.x + pr.z + 0.3,
+      el: <PersonG key={'p' + pr.id} pr={pr} seat={seat} now={now} onTap={() => onTapPerson?.(pr.id)} />,
+    })
+  }
+  objs.sort((a, b) => a.key - b.key)
+
+  return (
+    <svg
+      ref={svgRef}
+      viewBox={vb}
+      className={className}
+      style={{ touchAction: 'none', userSelect: 'none', display: 'block', background: 'linear-gradient(#F4EEF4,#EDE6F0)' }}
+      onPointerMove={onMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onPointerDown={(e) => {
+        onSelect?.(null)
+        if (!editable) {
+          const p = toSvg(e)
+          tapAt(p.x, p.y)
+        }
+      }}
+    >
+      <image href={`${ASSET}room.webp`} x={0} y={0} width={ROOM.w} height={ROOM.h} />
+      {rugs}
+      {objs.map((o) => o.el)}
+    </svg>
+  )
+}
+
+function ItemG({ it, sel, editable, onDown }: { it: IsoItem; sel: boolean; editable?: boolean; onDown?: (e: React.PointerEvent) => void }) {
+  const m = FURN[it.kind]
+  if (!m) return null
+  const p = toScreen(it.x, it.y, it.z)
+  const a = m.anchor[it.r] ?? m.anchor[0]
+  return (
+    <g onPointerDown={onDown} style={{ cursor: editable ? 'grab' : undefined }}>
+      {it.y < 0.1 && it.kind !== 'Rug' && <ellipse cx={p.x} cy={p.y - 4} rx={m.size * 0.27} ry={m.size * 0.12} fill="#5A3E46" opacity=".07" />}
+      <image href={`${ASSET}f_${it.kind}_${it.r}.webp`} x={p.x - a[0]} y={p.y - a[1]} width={m.size} height={m.size} />
+      {sel && <ellipse cx={p.x} cy={p.y} rx={m.size * 0.36} ry={m.size * 0.2} fill="none" stroke="#FF6F9C" strokeWidth="3" strokeDasharray="9 7" />}
+    </g>
+  )
+}
+
+function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z: number; y: number; item: IsoItem }; now: number; onTap: () => void }) {
+  const meta = CHAR[pr.char] ?? CHAR.F12
+  // 움직이는 방향 → 화면에서 왼쪽/오른쪽, 위/아래
+  const sdx = (pr.vx ?? 0) * ROOM.ex[0] + (pr.vz ?? 0) * ROOM.ez[0]
+  const sdy = (pr.vx ?? 0) * ROOM.ex[1] + (pr.vz ?? 0) * ROOM.ez[1]
+  const up = sdy < -0.001
+  let anim = 'idle'
+  let flip = false
+  if (seat) {
+    anim = 'sit'
+    flip = seat.item.r === 1 || seat.item.r === 2
+  } else if (pr.walking) {
+    anim = up ? 'walkB' : 'walkF'
+    flip = sdx > 0
+  } else if (up) {
+    anim = 'idleB'
+    flip = sdx > 0
+  }
+  const n = FRAMES[anim]
+  const k = (Math.floor((now / 1000) * FPS[anim]) + pr.id.charCodeAt(0)) % n
+  const base = seat ? toScreen(seat.x, seat.y, seat.z) : toScreen(pr.x, 0, pr.z)
+  const [ax, ay] = seat ? meta.hip : meta.feet
+  const left = base.x - ax
+  const top = base.y - ay
+  const st = statusOf(pr.status ?? 'rest')
+  const fs = 15
+  const tag = `${pr.admin ? '👑 ' : ''}${pr.me ? '나' : pr.name}`
+  const tagW = Math.min(150, tag.length * fs * 0.92 + 26)
+  const headY = top + 8
+  return (
+    <g
+      onPointerDown={(e) => {
+        e.stopPropagation()
+        onTap()
+      }}
+      style={{ cursor: 'pointer', opacity: pr.online === false && !pr.me ? 0.5 : 1 }}
+    >
+      {!seat && <ellipse cx={base.x} cy={base.y} rx={30} ry={11} fill="#3A2E3F" opacity=".13" />}
+      <g transform={flip ? `translate(${(2 * base.x).toFixed(1)} 0) scale(-1 1)` : undefined}>
+        <svg x={left} y={top} width={meta.w} height={meta.h} viewBox={`${k * meta.w} 0 ${meta.w} ${meta.h}`} overflow="hidden">
+          <image href={`${ASSET}c_${pr.char}_${anim}.webp`} width={meta.w * n} height={meta.h} />
+        </svg>
+      </g>
+      <g transform={`translate(${base.x.toFixed(1)} ${headY.toFixed(1)})`} style={{ pointerEvents: 'none' }}>
+        <rect x={-tagW / 2} y={-fs * 1.5} width={tagW} height={fs * 1.55} rx={fs * 0.78} fill={pr.me ? '#FF8FB1' : '#FFFFFF'} opacity=".95" />
+        <circle cx={-tagW / 2 + fs * 0.75} cy={-fs * 0.72} r={fs * 0.28} fill={pr.online || pr.me ? '#3DBE7A' : '#C9C3D6'} />
+        <text x={fs * 0.35} y={-fs * 0.3} textAnchor="middle" fontSize={fs} fill={pr.me ? '#fff' : '#4A4560'} fontFamily="Pretendard Variable, Pretendard, sans-serif">
+          {tag}
+        </text>
+        {!pr.walking && (
+          <g>
+            <image href={iconSrc(st.img)} x={-st.label.length * fs * 0.46 - fs * 1.4} y={-fs * 3.15} width={fs * 1.35} height={fs * 1.35} />
+            <text x={fs * 0.1} y={-fs * 2.0} textAnchor="middle" fontSize={fs * 0.9} fill="#4A4560" fontFamily="Pretendard Variable, Pretendard, sans-serif">
+              {st.label}
+            </text>
+          </g>
+        )}
+      </g>
+    </g>
+  )
+}

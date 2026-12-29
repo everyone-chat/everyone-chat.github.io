@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { supabase } from '../supabase'
 import ProfileEditor from '../components/ProfileEditor'
 import { COLORS, type Profile } from '../types'
-import { encodeMomo, randomMomo } from '../momo/look'
+import { encodeChar, randomChar } from '../iso/data'
 import Sky from '../components/Sky'
 import { ID_RULE, currentAccount, loginWithId, secureAccount } from '../account'
 import PushPanel from '../components/PushPanel'
@@ -27,7 +27,7 @@ export default function Entry({ onJoined }: Props) {
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [nickname, setNickname] = useState('')
-  const [emoji, setEmoji] = useState(() => encodeMomo(randomMomo()))
+  const [emoji, setEmoji] = useState(() => encodeChar(randomChar()))
   const [color, setColor] = useState(COLORS[Math.floor(Math.random() * COLORS.length)])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

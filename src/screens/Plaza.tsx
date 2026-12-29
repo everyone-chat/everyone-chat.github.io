@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
-import WorldScene, { type WPerson } from '../world/WorldScene'
-import WorldEditor from '../world/WorldEditor'
-import { spotFor, type WorldData as RoomData } from '../world/catalog'
+import IsoScene, { type IPerson } from '../iso/IsoScene'
+import IsoEditor, { moveItem } from '../iso/IsoEditor'
+import { parseChar, spotFor, type IsoRoom as RoomData } from '../iso/data'
 import { useRoom } from '../room/useRoom'
 import { useRoomInvites, type RoomInvite } from '../room/useRoomInvites'
 import { useRoomLive } from '../room/useRoomLive'
-import { parseMomo } from '../momo/look'
 import Icon from '../components/Icon'
 import { STATUSES, isOnline, statusOf, type Profile } from '../types'
 
@@ -111,7 +110,7 @@ function RoomView(p: ViewProps) {
   if (!data)
     return (
       <div className="px-2 pt-3">
-        <div className="grid aspect-[4/5] place-items-center rounded-3xl border-2 border-white bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
+        <div className="grid aspect-square place-items-center rounded-3xl border-2 border-white bg-white/60 font-cute text-ink-soft">방을 불러오는 중…</div>
       </div>
     )
   return <LiveRoom {...p} data={data} isOwner={isOwner} saveStatus={saveStatus} update={update} save={save} />
@@ -152,25 +151,25 @@ function LiveRoom({
 
   const spotOf = (id: string, i: number) => data.pos[id] ?? spotFor(i)
   const myStart = useMemo(() => spotOf(me.id, Math.max(0, members.findIndex((m) => m.id === me.id) - 1)), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const live = useRoomLive(owner.id, me.id, myStart)
+  const live = useRoomLive(owner.id, me.id, myStart, 2.6)
 
-  const people: WPerson[] = members.map((m, i) => {
+  const people: IPerson[] = members.map((m, i) => {
     const present = live.here.has(m.id)
     const w = present ? live.walkers[m.id] : undefined
     const pos = w ?? spotOf(m.id, Math.max(0, i - 1))
     return {
       id: m.id,
-      look: parseMomo(m.emoji),
+      char: parseChar(m.emoji),
       status: m.status,
       name: m.nickname,
-      u: pos.u,
-      v: pos.v,
+      x: pos.u,
+      z: pos.v,
       me: m.id === me.id,
       online: present,
       admin: m.is_admin,
       walking: w?.walking,
-      face: w?.face,
-      dir: w?.dir,
+      vx: w?.vx,
+      vz: w?.vz,
     }
   })
 
@@ -208,22 +207,14 @@ function LiveRoom({
 
       <div className="px-2">
         <div className="overflow-hidden rounded-3xl border-2 border-white shadow-[0_8px_24px_rgba(120,110,170,0.15)]">
-          <WorldScene
+          <IsoScene
             data={data}
             people={people}
             editable={editing}
             selected={selected}
             onSelect={setSelected}
-            onMoveItem={(id, x, y) =>
-              update((d) => ({
-                ...d,
-                items: d.items.map((i) => {
-                  if (i.id !== id) return i
-                  const wall = i.kind === 'clock' || i.kind === 'frame' || i.kind === 'wallShelf'
-                  return { ...i, x: Math.min(770, Math.max(30, x)), y: wall ? Math.min(260, Math.max(60, y)) : Math.min(990, Math.max(330, y)) }
-                }),
-              }))
-            }
+            onMoveItem={(id, x, z) => update((d) => moveItem(d, id, x, z))}
+            followId={me.id}
             onTapFloor={walk}
             onTapPerson={(id) => {
               if (editing) return
@@ -231,14 +222,14 @@ function LiveRoom({
               setConfirmKick(false)
               setKickError('')
             }}
-            className="block aspect-[4/5] h-auto w-full"
+            className="block aspect-square h-auto w-full"
           />
         </div>
       </div>
 
       <div className="mt-3 px-4 pb-6">
         {editing ? (
-          <WorldEditor
+          <IsoEditor
             data={data}
             update={update}
             selected={selected}

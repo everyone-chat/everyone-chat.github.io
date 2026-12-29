@@ -1,5 +1,4 @@
-import Momo from '../momo/Momo'
-import { parseMomo } from '../momo/look'
+import { ASSET, parseChar } from '../iso/data'
 
 type Props = {
   look: string
@@ -9,11 +8,21 @@ type Props = {
   status?: string
   sleeping?: boolean
   headOnly?: boolean
-  /** 움직이는 대기 동작 */
   animate?: boolean
 }
 
-/** 프로필 캐릭터 (모모) */
-export default function Avatar({ look, size = 72, headOnly, animate }: Props) {
-  return <Momo look={parseMomo(look)} size={size} headOnly={headOnly} animate={animate} />
+// 초상화 그림 300 x 380 (정면). 얼굴 부분 = 아래 영역
+const HEAD = { x: 70, y: 20, w: 160, h: 160 }
+
+/** 프로필 캐릭터 */
+export default function Avatar({ look, size = 72, headOnly }: Props) {
+  const id = parseChar(look)
+  const src = `${ASSET}p_${id}.webp`
+  if (headOnly)
+    return (
+      <svg width={size} height={size} viewBox={`${HEAD.x} ${HEAD.y} ${HEAD.w} ${HEAD.h}`} aria-hidden style={{ display: 'block' }}>
+        <image href={src} width={300} height={380} />
+      </svg>
+    )
+  return <img src={src} width={size} height={(size * 380) / 300} alt="" draggable={false} style={{ display: 'block' }} />
 }

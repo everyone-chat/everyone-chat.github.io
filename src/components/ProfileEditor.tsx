@@ -1,5 +1,6 @@
-import Momo from '../momo/Momo'
-import { HAIR_COLORS, SKIRT_COLORS, TOP_COLORS, encodeMomo, parseMomo, randomMomo, type MomoLook } from '../momo/look'
+import { useState } from 'react'
+import Avatar from './Avatar'
+import { CHAR_IDS, charName, encodeChar, parseChar, randomChar } from '../iso/data'
 
 type Props = {
   nickname: string
@@ -8,10 +9,10 @@ type Props = {
   onChange: (v: { nickname?: string; look?: string; color?: string }) => void
 }
 
-/** 닉네임 + 캐릭터 색 꾸미기 */
+/** 닉네임 + 캐릭터 고르기 (머리 3 x 옷 3, 남녀 18명) */
 export default function ProfileEditor({ nickname, look, onChange }: Props) {
-  const l = parseMomo(look)
-  const set = (patch: Partial<MomoLook>) => onChange({ look: encodeMomo({ ...l, ...patch }) })
+  const cur = parseChar(look)
+  const [g, setG] = useState<'F' | 'M'>(cur[0] as 'F' | 'M')
   return (
     <div className="flex flex-col gap-4">
       <label>
@@ -24,40 +25,40 @@ export default function ProfileEditor({ nickname, look, onChange }: Props) {
         />
       </label>
 
-      <div className="relative grid place-items-center rounded-3xl bg-gradient-to-b from-[#FFF6F1] to-[#F6E6F4] py-2">
-        <Momo look={l} size={150} animate />
+      <div className="relative grid place-items-center rounded-3xl bg-gradient-to-b from-[#FFF6F1] to-[#F1E8F6] pt-2">
+        <Avatar look={encodeChar(cur)} size={150} />
+        <span className="mb-2 text-xs text-ink-soft">{charName(cur)}</span>
         <button
           type="button"
-          onClick={() => onChange({ look: encodeMomo(randomMomo()) })}
+          onClick={() => {
+            const r = randomChar()
+            setG(r[0] as 'F' | 'M')
+            onChange({ look: encodeChar(r) })
+          }}
           className="squish absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-xs shadow-sm"
         >
           🎲 랜덤
         </button>
       </div>
 
-      <Row label="머리 색" colors={HAIR_COLORS} value={l.hair} onPick={(i) => set({ hair: i })} />
-      <Row label="후디 색" colors={TOP_COLORS} value={l.top} onPick={(i) => set({ top: i })} />
-      <Row label="치마 색" colors={SKIRT_COLORS} value={l.skirt} onPick={(i) => set({ skirt: i })} />
-    </div>
-  )
-}
-
-function Row({ label, colors, value, onPick }: { label: string; colors: { name: string; c: string }[]; value: number; onPick: (i: number) => void }) {
-  return (
-    <div>
-      <span className="mb-1.5 block text-sm text-ink-soft">
-        {label} · <span className="text-ink">{colors[value].name}</span>
-      </span>
-      <div className="flex flex-wrap gap-2">
-        {colors.map((c, i) => (
+      <div className="flex gap-1.5">
+        {(['F', 'M'] as const).map((x) => (
+          <button key={x} type="button" onClick={() => setG(x)} className={`squish rounded-full px-4 py-1.5 text-sm ${g === x ? 'bg-accent text-white' : 'bg-white/80'}`}>
+            {x === 'F' ? '여자' : '남자'}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {CHAR_IDS.filter((id) => id[0] === g).map((id) => (
           <button
-            key={c.c}
+            key={id}
             type="button"
-            onClick={() => onPick(i)}
-            className={`squish h-9 w-9 rounded-full border-[3px] ${i === value ? 'border-accent' : 'border-[#EEE8F2]'}`}
-            style={{ background: c.c }}
-            aria-label={`${label} ${c.name}`}
-          />
+            onClick={() => onChange({ look: encodeChar(id) })}
+            className={`squish flex flex-col items-center rounded-2xl pb-1.5 pt-1 ${id === cur ? 'bg-white shadow-[0_0_0_3px_var(--color-accent)]' : 'bg-white/60'}`}
+          >
+            <Avatar look={encodeChar(id)} size={70} />
+            <span className="px-1 text-center text-[10px] leading-tight text-ink-soft">{charName(id)}</span>
+          </button>
         ))}
       </div>
     </div>

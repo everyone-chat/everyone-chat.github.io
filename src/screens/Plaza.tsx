@@ -189,7 +189,7 @@ function LiveRoom({
     saveStatus === 'saving' ? '저장 중…' : saveStatus === 'saved' ? '저장됨 ✓' : saveStatus === 'error' ? '저장 실패 · 다시 시도' : '자동 저장'
 
   return (
-    <>
+    <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
       <header className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
         <div className="min-w-0">
           <h1 className="font-cute text-2xl leading-tight">{isOwner ? '마이룸' : `${owner.nickname}의 방`}</h1>
@@ -236,7 +236,7 @@ function LiveRoom({
         </div>
       </div>
 
-      <div className="no-scrollbar mt-3 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <div className="mt-3 px-4 pb-6">
         {editing ? (
           <WorldEditor
             data={data}
@@ -392,6 +392,6 @@ function LiveRoom({
           </div>
         </Sheet>
       )}
-    </>
+    </div>
   )
 }

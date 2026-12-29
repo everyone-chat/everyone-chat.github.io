@@ -1,6 +1,15 @@
 import Furn from './Furn'
 import { FLOORS, KINDS, PALETTE, WALLS, kindInfo, newItem, type WorldData } from './catalog'
 
+/** 가구마다 알맞게 보이는 썸네일 영역 */
+const HEIGHT: Partial<Record<string, number>> = { sofa: 140, bed: 210, chair: 100, table: 90, desk: 160, shelf: 210, cabinet: 140, tv: 160, plant: 180, lamp: 190, rug: 160, rugCheck: 175, clock: 80, frame: 95, wallShelf: 60 }
+function thumbBox(kind: string, w: number, wall: boolean) {
+  const h = HEIGHT[kind] ?? 160
+  const s = Math.max(w * 1.1, h * 1.25)
+  const top = wall && kind === 'wallShelf' ? -h : -h - (s / 1.25 - h) / 2
+  return `${-s / 2} ${top} ${s} ${s / 1.25}`
+}
+
 type Props = {
   data: WorldData
   update: (fn: (d: WorldData) => WorldData) => void
@@ -69,7 +78,7 @@ export default function WorldEditor({ data, update, selected, setSelected, onDon
                 }}
                 className="squish flex flex-col items-center gap-1 rounded-2xl bg-white/70 py-2"
               >
-                <svg viewBox={k.wall ? '-90 -110 180 130' : '-160 -220 320 240'} className="h-12 w-14">
+                <svg viewBox={thumbBox(k.kind, k.w, !!k.wall)} className="h-12 w-14">
                   <Furn kind={k.kind} color={PALETTE[(KINDS.indexOf(k) * 2) % PALETTE.length]} />
                 </svg>
                 <span className="text-[11px]">{k.name}</span>

@@ -4,12 +4,24 @@ import ProfileEditor from '../components/ProfileEditor'
 import { COLORS, type Profile } from '../types'
 import { encodeLook, randomLook } from '../look'
 import Sky from '../components/Sky'
-import { loginWithId } from '../account'
+import { ID_RULE, currentAccount, loginWithId, secureAccount } from '../account'
+import PushPanel from '../components/PushPanel'
+import Guide from '../guide/Guide'
+import { PUSH_READY } from '../config'
 
 type Props = { onJoined: (p: Profile) => void }
+type Step = 'code' | 'account' | 'profile' | 'push' | 'guide' | 'login'
+const STEPS: Step[] = ['code', 'account', 'profile', 'push', 'guide']
+const STEP_NAME: Record<Step, string> = { code: '코드', account: '가입', profile: '캐릭터', push: '알림', guide: '안내', login: '' }
+const field = 'w-full rounded-2xl border-2 border-white bg-white/80 px-4 py-3 text-base outline-none focus:border-accent'
+const mainBtn = 'squish rounded-2xl bg-accent py-3.5 font-cute text-lg text-white shadow-[0_4px_0_var(--color-accent-deep)] disabled:opacity-60'
 
 export default function Entry({ onJoined }: Props) {
-  const [step, setStep] = useState<'code' | 'profile' | 'login'>('code')
+  const [step, setStep] = useState<Step>('code')
+  const [joined, setJoined] = useState<Profile | null>(null)
+  const [newId, setNewId] = useState('')
+  const [pw1, setPw1] = useState('')
+  const [pw2, setPw2] = useState('')
   const [loginId, setLoginId] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -39,7 +51,9 @@ export default function Entry({ onJoined }: Props) {
         setError('입장 코드가 맞지 않아요. 초대한 친구에게 다시 물어봐 주세요.')
         return
       }
-      setStep('profile')
+      // 이미 아이디가 있는 계정(로그인 후 다시 들어오는 경우)이면 회원가입은 건너뜀
+      const acc = await currentAccount()
+      setStep(acc.anonymous ? 'account' : 'profile')
     } catch (err) {
       console.error(err)
       setError('연결에 문제가 있어요. 잠시 후 다시 시도해 주세요.')
@@ -78,6 +92,23 @@ export default function Entry({ onJoined }: Props) {
     }
   }
 
+  async function submitAccount(e: React.FormEvent) {
+    e.preventDefault()
+    if (!ID_RULE.test(newId.trim().toLowerCase())) return setError('아이디는 영문 소문자·숫자·_ 4~20자로 정해 주세요.')
+    if (pw1.length < 6) return setError('비밀번호는 6자 이상으로 정해 주세요.')
+    if (pw1 !== pw2) return setError('비밀번호가 서로 달라요.')
+    setBusy(true)
+    setError('')
+    try {
+      await ensureSession()
+      const err = await secureAccount(newId, pw1)
+      if (err) return setError(err)
+      setStep('profile')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function submitProfile(e: React.FormEvent) {
     e.preventDefault()
     if (!nickname.trim()) {
@@ -107,7 +138,8 @@ export default function Entry({ onJoined }: Props) {
         }
         throw error
       }
-      onJoined(data as Profile)
+      setJoined(data as Profile)
+      setStep(PUSH_READY ? 'push' : 'guide')
     } catch (err) {
       console.error(err)
       setError('입장에 실패했어요. 잠시 후 다시 시도해 주세요.')
@@ -126,8 +158,61 @@ export default function Entry({ onJoined }: Props) {
           <p className="mt-1 text-ink-soft">친구들만 들어올 수 있는 작은 공간</p>
         </div>
 
+        {STEPS.includes(step) && (
+          <div className="mb-3 flex flex-wrap items-center justify-center gap-y-1.5 gap-x-1">
+            {STEPS.map((st, i) => (
+              <span key={st} className="flex items-center gap-1.5">
+                <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[11px] ${STEPS.indexOf(step) >= i ? 'bg-accent text-white' : 'bg-white/80 text-ink-soft'}`}>
+                  {STEPS.indexOf(step) > i ? '✓' : i + 1}
+                </span>
+                {step === st && <span className="text-[11px] text-ink">{STEP_NAME[st]}</span>}
+                {i < STEPS.length - 1 && <span className="h-px w-4 bg-ink-soft/40" />}
+              </span>
+            ))}
+          </div>
+        )}
+
         <div className="pop rounded-[32px] border-2 border-white bg-white/70 p-6 shadow-[0_12px_32px_rgba(120,110,170,0.15)] backdrop-blur">
-          {step === 'login' ? (
+          {step === 'account' ? (
+            <form onSubmit={submitAccount} className="flex flex-col gap-3">
+              <span className="font-cute text-lg">회원가입</span>
+              <p className="-mt-1 text-xs leading-relaxed text-ink-soft">
+                아이디로 다른 폰·PC에서도 로그인할 수 있어요. 메일이나 전화번호는 필요 없어요.
+              </p>
+              <input value={newId} onChange={(e) => setNewId(e.target.value)} autoFocus autoCapitalize="off" autoComplete="username" placeholder="아이디 (영문 소문자·숫자 4~20자)" className={field} />
+              <input value={pw1} onChange={(e) => setPw1(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 (6자 이상)" className={field} />
+              <input value={pw2} onChange={(e) => setPw2(e.target.value)} type="password" autoComplete="new-password" placeholder="비밀번호 한 번 더" className={field} />
+              {error && <p className="text-sm text-accent-deep">{error}</p>}
+              <button disabled={busy} className={mainBtn}>
+                {busy ? '만드는 중…' : '가입하고 다음으로'}
+              </button>
+            </form>
+          ) : step === 'push' ? (
+            <div className="flex flex-col gap-3">
+              <span className="font-cute text-lg">알림 받을까요?</span>
+              <p className="-mt-1 text-xs leading-relaxed text-ink-soft">원하는 사람만 켜면 돼요. 나중에 [나] 탭에서 언제든 바꿀 수 있어요.</p>
+              <div className="-mx-2 -mt-6">
+                <PushPanel />
+              </div>
+              <button onClick={() => setStep('guide')} className={mainBtn}>
+                다음
+              </button>
+              <button type="button" onClick={() => setStep('guide')} className="text-sm text-ink-soft underline">
+                알림 없이 할게요
+              </button>
+            </div>
+          ) : step === 'guide' ? (
+            <div className="flex flex-col gap-3">
+              <span className="font-cute text-lg">이렇게 써요</span>
+              <p className="-mt-1 text-xs text-ink-soft">궁금한 항목을 눌러 보세요. [나] 탭 맨 아래에서 다시 볼 수 있어요.</p>
+              <div className="max-h-[52dvh] overflow-y-auto pr-1">
+                <Guide compact />
+              </div>
+              <button onClick={() => joined && onJoined(joined)} className={mainBtn}>
+                광장으로 들어가기 🎉
+              </button>
+            </div>
+          ) : step === 'login' ? (
             <form onSubmit={submitLogin} className="flex flex-col gap-3">
               <span className="font-cute text-lg">아이디로 로그인</span>
               <input
@@ -198,17 +283,15 @@ export default function Entry({ onJoined }: Props) {
                 disabled={busy}
                 className="squish rounded-2xl bg-accent py-3.5 font-cute text-lg text-white shadow-[0_4px_0_var(--color-accent-deep)] disabled:opacity-60"
               >
-                {busy ? '입장 중…' : '마이룸으로 가기'}
+                {busy ? '입장 중…' : '다음'}
               </button>
             </form>
           )}
         </div>
 
-        <p className="mt-5 text-center text-xs leading-relaxed text-ink-soft">
-          회원가입 없이 이 브라우저에 자동 저장돼요.
-          <br />
-          브라우저 기록을 지우거나 다른 기기에서 들어오면 새로 입장해야 해요.
-        </p>
+        {(step === 'code' || step === 'login') && <a href="#guide" className="mt-5 text-center text-xs text-ink-soft underline">
+          📖 처음이라면 가이드북 먼저 보기
+        </a>}
       </div>
     </div>
   )

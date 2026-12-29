@@ -3,6 +3,7 @@ import ProfileEditor from '../components/ProfileEditor'
 import FriendsPanel from '../components/FriendsPanel'
 import AccountPanel from '../components/AccountPanel'
 import PushPanel from '../components/PushPanel'
+import Guide from '../guide/Guide'
 import { PUSH_READY } from '../config'
 import { STATUSES, type Profile } from '../types'
 
@@ -151,6 +152,22 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
         {PUSH_READY && <PushPanel />}
 
         {settingsPanel}
+
+        <section className="mt-7 rounded-[28px] border-2 border-white bg-white/70 px-4 py-5">
+          <div className="mb-3 flex items-center gap-2 px-1">
+            <h2 className="flex-1 font-cute text-lg">📖 사용 가이드</h2>
+            <button
+              onClick={() => {
+                const u = `${location.origin}${location.pathname}#guide`
+                navigator.clipboard?.writeText(u).then(() => alert('가이드북 주소를 복사했어요. 친구에게 보내 주세요.'))
+              }}
+              className="squish rounded-full bg-white px-3 py-1.5 text-xs"
+            >
+              🔗 주소 복사
+            </button>
+          </div>
+          <Guide compact />
+        </section>
 
         <button
           onClick={async () => {

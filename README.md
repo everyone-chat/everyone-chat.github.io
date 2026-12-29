@@ -193,3 +193,7 @@ update private.settings set value = '새-코드' where key = 'invite_code';
 
 ## 자동 업데이트
 - 새 버전이 배포되면 앱을 다시 볼 때(또는 5분마다) 자동 새로고침. 통화 중·입력 중엔 미룸.
+
+## 처음 입장 순서 · 가이드북
+- 입장: ① 입장 코드 → ② 회원가입(아이디·비밀번호) → ③ 캐릭터 → ④ 알림 설정 → ⑤ 사용 안내 → 광장
+- 가이드북: 로그인 없이 `https://everyone-chat.github.io/#guide`, 앱 안에서는 [나] 탭 맨 아래 (`src/guide/Guide.tsx`)

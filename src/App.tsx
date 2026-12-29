@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { deleteMedia, fileKind, sweepDeletedImages, uploadErrorText, uploadFile, uploadImage } from './images'
 import Entry from './screens/Entry'
+import GuidePage from './guide/GuidePage'
 import Plaza from './screens/Plaza'
 import Chat from './screens/Chat'
 import ChatList from './screens/ChatList'
@@ -38,6 +39,12 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [messagesLoading, setMessagesLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('plaza')
+  const [showGuide, setShowGuide] = useState(() => location.hash === '#guide')
+  useEffect(() => {
+    const f = () => setShowGuide(location.hash === '#guide')
+    window.addEventListener('hashchange', f)
+    return () => window.removeEventListener('hashchange', f)
+  }, [])
   const [activePeer, setActivePeer] = useState<string | null>(null)
   // 읽음 기록: `${읽은사람}:${상대}` → 마지막으로 읽은 메시지 번호
   const [reads, setReads] = useState<Record<string, number>>({})
@@ -452,6 +459,8 @@ export default function App() {
   }
 
   // ---------- 화면 ----------
+  if (showGuide) return <GuidePage onClose={() => { history.replaceState(null, '', location.pathname); setShowGuide(false) }} />
+
   if (phase === 'loading' || (phase === 'main' && !me)) {
     return (
       <div className="relative grid h-dvh place-items-center">

@@ -8,6 +8,7 @@ import { useRoomInvites, type RoomInvite } from '../room/useRoomInvites'
 import { useRoomLive } from '../room/useRoomLive'
 import type { RoomData } from '../room/catalog'
 import { parseLook } from '../look'
+import Icon from '../components/Icon'
 import { STATUSES, isOnline, statusOf, type Profile } from '../types'
 
 type Props = {
@@ -199,7 +200,7 @@ function LiveRoom({
           onClick={() => setStatusOpen(true)}
           className="squish flex shrink-0 items-center gap-1 rounded-full border-2 border-white bg-white/80 px-3 py-1.5 text-sm shadow-sm"
         >
-          <span>{myStatus.icon}</span>
+          <Icon name={myStatus.img} size={20} />
           {myStatus.label}
         </button>
       </header>
@@ -248,11 +249,11 @@ function LiveRoom({
                 }}
                 className="squish flex-1 rounded-2xl bg-accent py-3 font-cute text-white shadow-[0_4px_0_var(--color-accent-deep)]"
               >
-                🛋️ {isOwner ? '방 꾸미기' : '같이 꾸미기'}
+                <Icon name="sofa" size={24} /> {isOwner ? '방 꾸미기' : '같이 꾸미기'}
               </button>
               {isOwner ? (
                 <button onClick={() => setInviteOpen(true)} className="squish flex-1 rounded-2xl bg-white py-3 font-cute text-ink shadow-sm">
-                  👋 친구 초대
+                  <Icon name="wave" size={24} /> 친구 초대
                 </button>
               ) : (
                 <button
@@ -262,7 +263,7 @@ function LiveRoom({
                   }}
                   className={`squish flex-1 rounded-2xl py-3 font-cute shadow-sm ${confirmLeave ? 'bg-[#E25A6A] text-white' : 'bg-white text-ink'}`}
                 >
-                  {confirmLeave ? '정말 나갈까요?' : '🚪 방 나가기'}
+                  {confirmLeave ? '정말 나갈까요?' : <><Icon name="door" size={22} /> 방 나가기</>}
                 </button>
               )}
             </div>
@@ -323,11 +324,11 @@ function LiveRoom({
             <Avatar look={sel.emoji} size={92} status={sel.status} />
             <div className="text-center">
               <h2 className="font-cute text-2xl">
-                {sel.is_admin && '👑 '}
+                {sel.is_admin && <Icon name="crown" size={24} className="mr-1" />}
                 {sel.id === me.id ? `${sel.nickname} (나)` : sel.nickname}
               </h2>
               <p className="mt-1 text-ink-soft">
-                {statusOf(sel.status).icon} {statusOf(sel.status).label}
+                <Icon name={statusOf(sel.status).img} size={18} /> {statusOf(sel.status).label}
               </p>
               <p className="mt-1 text-xs text-ink-soft">
                 {sel.id === me.id || isOnline(sel, now) ? '🟢 지금 접속 중' : `마지막 접속 ${timeAgo(sel.last_seen, now)}`}
@@ -341,7 +342,7 @@ function LiveRoom({
                 }}
                 className="squish mt-2 w-full rounded-2xl bg-accent py-3.5 font-cute text-lg text-white shadow-[0_4px_0_var(--color-accent-deep)]"
               >
-                1:1 채팅하기 💬
+                <Icon name="chat" size={24} /> 1:1 채팅하기
               </button>
             )}
             {me.is_admin && sel.id !== me.id && !sel.is_admin && (
@@ -375,7 +376,7 @@ function LiveRoom({
                 }}
                 className={`squish flex flex-col items-center gap-1 rounded-2xl py-3 ${s.id === me.status ? 'bg-white shadow-[0_0_0_3px_var(--color-accent)]' : 'bg-white/70'}`}
               >
-                <span className="text-2xl">{s.icon}</span>
+                <Icon name={s.img} size={34} />
                 <span className="text-xs">{s.label}</span>
               </button>
             ))}

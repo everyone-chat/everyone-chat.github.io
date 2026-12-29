@@ -1,7 +1,8 @@
+import Icon, { type IconName } from '../components/Icon'
 /** 사용 가이드북: 처음 입장할 때, [설정] 탭, 그리고 everyone-chat.github.io/#guide 로 누구나 볼 수 있음 */
-const SECTIONS: { icon: string; title: string; items: string[] }[] = [
+const SECTIONS: { icon: IconName; title: string; items: string[] }[] = [
   {
-    icon: '🚪',
+    icon: 'door',
     title: '처음 들어오기',
     items: [
       '초대받은 입장 코드를 넣어요.',
@@ -11,7 +12,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '📲',
+    icon: 'phoneplus',
     title: '앱처럼 쓰기 (홈 화면에 추가)',
     items: [
       '아이폰: Safari로 열기 → 아래 공유 버튼(□↑) → "홈 화면에 추가". 아이폰은 이렇게 해야 알림이 와요.',
@@ -20,7 +21,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '🧑‍🤝‍🧑',
+    icon: 'friends',
     title: '친구 추가하기',
     items: [
       '[친구] 탭 → "내 친구 코드"를 복사해서 친구에게 알려줘요.',
@@ -29,7 +30,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '💬',
+    icon: 'chat',
     title: '채팅하기',
     items: [
       '＋ 버튼: 📷 사진·동영상, 📎 파일(음성·PDF 등)을 보낼 수 있어요. PC는 끌어다 놓거나 Ctrl+V로 붙여넣어도 돼요.',
@@ -40,7 +41,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '📞',
+    icon: 'phone',
     title: '음성 통화',
     items: [
       '대화방 위 📞 버튼으로 걸어요. 마스터가 통화를 켜 준 사람끼리만 돼요.',
@@ -49,7 +50,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '🔔',
+    icon: 'bell',
     title: '휴대폰 알림',
     items: [
       '[설정] → 🔔 알림에서 켜고 끌 수 있어요.',
@@ -59,7 +60,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '🏠',
+    icon: 'home',
     title: '마이룸 · 꾸미기',
     items: [
       '[마이룸] 탭에서 내 방과 캐릭터를 볼 수 있어요. "🛋️ 방 꾸미기"로 가구를 바꿔요.',
@@ -68,7 +69,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '🙈',
+    icon: 'monkey',
     title: '시크릿 모드',
     items: [
       '[설정] → 🎨 화면 → 시크릿 모드를 켜면, 잠시 손을 안 대면 다른 화면(업무 표·뉴스·공부 노트·레시피·가계부 중 고른 것)으로 바뀌어요.',
@@ -77,7 +78,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     ],
   },
   {
-    icon: '❓',
+    icon: 'question',
     title: '자주 묻는 것',
     items: [
       '로그아웃됐어요 → 처음 화면에서 "이미 계정이 있어요"를 눌러 아이디로 로그인해요.',
@@ -92,15 +93,15 @@ export default function Guide({ compact = false }: { compact?: boolean }) {
     <div className="flex flex-col gap-3">
       {!compact && (
         <div className="mb-1 text-center">
-          <div className="text-4xl">📖</div>
+          <Icon name="book" size={56} />
           <h1 className="mt-1 font-cute text-2xl text-ink">모두의 채팅 가이드북</h1>
           <p className="mt-1 text-xs text-ink-soft">처음이라도 이것만 보면 다 쓸 수 있어요</p>
         </div>
       )}
       {SECTIONS.map((s) => (
-        <details key={s.title} className="group rounded-3xl border-2 border-white bg-white/80 px-4 py-3 open:pb-4" open={!compact && s.icon === '🚪'}>
+        <details key={s.title} className="group rounded-3xl border-2 border-white bg-white/80 px-4 py-3 open:pb-4" open={!compact && s.icon === 'door'}>
           <summary className="flex cursor-pointer list-none items-center gap-2 font-cute text-base text-ink">
-            <span className="text-xl">{s.icon}</span>
+            <Icon name={s.icon} size={28} />
             <span className="flex-1">{s.title}</span>
             <span className="text-xs text-ink-soft transition group-open:rotate-180">⌄</span>
           </summary>

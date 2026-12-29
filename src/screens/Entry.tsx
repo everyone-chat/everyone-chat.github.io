@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useState } from 'react'
 import { supabase } from '../supabase'
 import ProfileEditor from '../components/ProfileEditor'
@@ -290,7 +291,7 @@ export default function Entry({ onJoined }: Props) {
         </div>
 
         {(step === 'code' || step === 'login') && <a href="#guide" className="mt-5 text-center text-xs text-ink-soft underline">
-          📖 처음이라면 가이드북 먼저 보기
+          <Icon name="book" size={18} /> 처음이라면 가이드북 먼저 보기
         </a>}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar'
 import ChatImage, { GalleryThumb } from '../components/ChatImage'
@@ -441,7 +442,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
         <div className="flex shrink-0 items-center gap-1.5">
         {onCall && (
           <button onClick={onCall} className="squish grid h-9 w-9 place-items-center rounded-full bg-white text-base" aria-label="음성 통화" title="음성 통화">
-            📞
+            <Icon name="phone" size={26} />
           </button>
         )}
         <button

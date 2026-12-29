@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Icon from './Icon'
 import { DEFAULT_PREFS, deviceSubscribed, disablePush, enablePush, isIOS, isStandalone, loadPrefs, pushSupported, savePrefs, testPush } from '../push'
 
 const field = 'w-full rounded-2xl border-2 border-white bg-white px-4 py-2.5 outline-none focus:border-accent'
@@ -47,7 +48,7 @@ export default function PushPanel() {
 
   return (
     <section className="mt-7 rounded-[28px] border-2 border-white bg-white/70 px-5 py-6">
-      <h2 className="mb-2 font-cute text-lg">📱 휴대폰 알림</h2>
+      <h2 className="mb-2 font-cute text-lg"><Icon name="bell" size={24} className="mr-1" />휴대폰 알림</h2>
       <p className="mb-4 text-xs leading-relaxed text-ink-soft">
         새 메시지가 오면 휴대폰 위쪽에 <b>내가 정한 문구</b>로만 알림이 떠요. 보낸 사람이나 내용은 나오지 않고, 앱을 보고 있을 땐 오지 않아요.
       </p>

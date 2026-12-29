@@ -1,3 +1,4 @@
+import { iconSrc } from '../components/Icon'
 import { useId, useRef, type ReactNode } from 'react'
 import { CANVAS, CharacterSvg } from '../components/Avatar'
 import type { Look } from '../look'
@@ -328,9 +329,12 @@ export default function RoomScene({ data, people, editable, selected, onSelect, 
                   {tag}
                 </text>
               </g>
-              <text x={p.x} y={topY - fs * 2.25} textAnchor="middle" fontSize={fs * 0.92} fill="#4A4560" style={{ pointerEvents: 'none' }} fontFamily="Pretendard Variable, Pretendard, sans-serif">
-                {st.icon} {st.label}
-              </text>
+              <g style={{ pointerEvents: 'none' }}>
+                <image href={iconSrc(st.img)} x={p.x - st.label.length * fs * 0.46 - fs * 1.3} y={topY - fs * 3.2} width={fs * 1.3} height={fs * 1.3} />
+                <text x={p.x + fs * 0.1} y={topY - fs * 2.25} textAnchor="middle" fontSize={fs * 0.92} fill="#4A4560" fontFamily="Pretendard Variable, Pretendard, sans-serif">
+                  {st.label}
+                </text>
+              </g>
             </g>
           )
         }

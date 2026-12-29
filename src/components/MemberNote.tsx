@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Icon from './Icon'
 import { supabase } from '../supabase'
 
 /** 마스터 전용 멤버 메모: 목록 불러오기 (마스터가 아니면 서버가 아무것도 주지 않음) */
@@ -35,7 +36,7 @@ export function MemberNote({ id, note, onSave }: { id: string; note: string; onS
   if (!open)
     return (
       <button onClick={() => setOpen(true)} className="mt-1 block w-full truncate text-left text-xs text-ink-soft">
-        📝 {note ? note.split('\n')[0] : '메모 쓰기'}
+        <Icon name="memo" size={16} /> {note ? note.split('\n')[0] : '메모 쓰기'}
       </button>
     )
   return (

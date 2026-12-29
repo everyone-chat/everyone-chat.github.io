@@ -4,15 +4,16 @@ import AccountPanel from '../components/AccountPanel'
 import PushPanel from '../components/PushPanel'
 import Guide from '../guide/Guide'
 import { PUSH_READY } from '../config'
+import Icon, { type IconName } from '../components/Icon'
 import { STATUSES, type Profile } from '../types'
 
 type Sub = 'profile' | 'account' | 'push' | 'view' | 'guide'
-const SUBTABS: { id: Sub; label: string }[] = [
-  { id: 'profile', label: '🧸 프로필' },
-  { id: 'account', label: '🔑 계정' },
-  { id: 'push', label: '🔔 알림' },
-  { id: 'view', label: '🎨 화면' },
-  { id: 'guide', label: '📖 가이드' },
+const SUBTABS: { id: Sub; label: string; icon: IconName }[] = [
+  { id: 'profile', label: '프로필', icon: 'bear' },
+  { id: 'account', label: '계정', icon: 'key' },
+  { id: 'push', label: '알림', icon: 'bell' },
+  { id: 'view', label: '화면', icon: 'palette' },
+  { id: 'guide', label: '가이드', icon: 'book' },
 ]
 
 type Props = {
@@ -71,6 +72,7 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
               onClick={() => setSub(t.id)}
               className={`squish shrink-0 rounded-full px-3.5 py-2 text-sm ${sub === t.id ? 'bg-accent text-white shadow-[0_3px_0_var(--color-accent-deep)]' : 'bg-white/80 text-ink'}`}
             >
+              <Icon name={t.icon} size={20} className="mr-1" />
               {t.label}
             </button>
           ))}
@@ -111,7 +113,7 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
                   s.id === me.status ? 'bg-white shadow-[0_0_0_3px_var(--color-accent)]' : 'bg-white/60'
                 }`}
               >
-                <span className="text-2xl">{s.icon}</span>
+                <Icon name={s.img} size={34} />
                 <span className="text-sm">{s.label}</span>
               </button>
             ))}
@@ -125,7 +127,7 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
 
         <section className="mt-7 rounded-[28px] border-2 border-white bg-white/70 px-5 py-6">
           {me.is_admin ? (
-            <p className="text-center font-cute text-lg">👑 마스터 권한이 있어요</p>
+            <p className="text-center font-cute text-lg"><Icon name="crown" size={26} className="mr-1" />마스터 권한이 있어요</p>
           ) : !adminOpen ? (
             <button onClick={() => setAdminOpen(true)} className="w-full text-center text-sm text-ink-soft underline">
               마스터 코드 입력
@@ -189,7 +191,7 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
 
         <section className="rounded-[28px] border-2 border-white bg-white/70 px-4 py-5">
           <div className="mb-3 flex items-center gap-2 px-1">
-            <h2 className="flex-1 font-cute text-lg">📖 사용 가이드</h2>
+            <h2 className="flex-1 font-cute text-lg"><Icon name="book" size={24} className="mr-1" />사용 가이드</h2>
             <button
               onClick={() => {
                 const u = `${location.origin}${location.pathname}#guide`
@@ -197,7 +199,7 @@ export default function Me({ me, onSaveProfile, onChangeStatus, onClaimAdmin, on
               }}
               className="squish rounded-full bg-white px-3 py-1.5 text-xs"
             >
-              🔗 주소 복사
+              <Icon name="link" size={16} /> 주소 복사
             </button>
           </div>
           <Guide compact />

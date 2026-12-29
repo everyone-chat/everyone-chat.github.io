@@ -28,14 +28,14 @@ export type Message = {
 export type Tab = 'plaza' | 'chat' | 'friends' | 'me'
 
 export const STATUSES = [
-  { id: 'rest', label: '쉬는 중', icon: '☕' },
-  { id: 'work', label: '일하는 중', icon: '💻' },
-  { id: 'sleep', label: '자는 중', icon: '💤' },
-  { id: 'play', label: '노는 중', icon: '🎮' },
-  { id: 'happy', label: '기분 좋음', icon: '🥰' },
-  { id: 'busy', label: '바쁨', icon: '🔥' },
-  { id: 'eat', label: '밥 먹는 중', icon: '🍚' },
-  { id: 'wash', label: '씻는 중', icon: '🛁' },
+  { id: 'rest', label: '쉬는 중', icon: '☕', img: 'coffee' },
+  { id: 'work', label: '일하는 중', icon: '💻', img: 'laptop' },
+  { id: 'sleep', label: '자는 중', icon: '💤', img: 'moon' },
+  { id: 'play', label: '노는 중', icon: '🎮', img: 'game' },
+  { id: 'happy', label: '기분 좋음', icon: '🥰', img: 'happy' },
+  { id: 'busy', label: '바쁨', icon: '🔥', img: 'fire' },
+  { id: 'eat', label: '밥 먹는 중', icon: '🍚', img: 'rice' },
+  { id: 'wash', label: '씻는 중', icon: '🛁', img: 'bath' },
 ] as const
 
 export const statusOf = (id: string) => STATUSES.find((s) => s.id === id) ?? STATUSES[0]

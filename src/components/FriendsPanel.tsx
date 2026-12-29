@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Avatar from './Avatar'
 import { MemberNote, useMemberNotes } from './MemberNote'
 import { useCallAccess } from '../call/access'
+import Icon from './Icon'
 import type { Profile } from '../types'
 
 type Props = {
@@ -153,7 +154,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
 
       {me.is_admin && (
         <section className={box}>
-          <h2 className="mb-2 font-cute text-lg">👑 멤버 관리</h2>
+          <h2 className="mb-2 font-cute text-lg"><Icon name="crown" size={24} className="mr-1" />멤버 관리</h2>
           <form
             onSubmit={async (e) => {
               e.preventDefault()
@@ -189,7 +190,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
                   <div className="flex items-center gap-3">
                   <Avatar look={m.emoji} color={m.color} size={36} headOnly />
                   <span className="min-w-0 flex-1 truncate">
-                    {m.is_admin && '👑 '}
+                    {m.is_admin && <Icon name="crown" size={16} className="mr-0.5" />}
                     {m.nickname}
                   </span>
                   {!m.is_admin && (
@@ -199,7 +200,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
                       title="음성 통화 권한"
                       className={`rounded-full px-3 py-1 text-xs ${callAccess.allowed.has(m.id) ? 'bg-accent text-white' : 'bg-white text-ink-soft'}`}
                     >
-                      {callAccess.allowed.has(m.id) ? '📞 통화 ON' : '📞 통화 OFF'}
+                      <Icon name="phone" size={14} /> {callAccess.allowed.has(m.id) ? '통화 ON' : '통화 OFF'}
                     </button>
                   )}
                   {!m.is_admin && (

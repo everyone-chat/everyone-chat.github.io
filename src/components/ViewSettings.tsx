@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { CHAT_SKINS, SECRET_MINUTES, SECRET_SKINS, SIZE_OPTIONS, THEMES, type Settings } from '../settings'
 
 type Props = {
@@ -101,7 +102,7 @@ export default function ViewSettings({ settings, update, onSecretNow }: Props) {
         ))}
       </div>
       <button onClick={onSecretNow} className="squish w-full rounded-2xl bg-ink py-2.5 text-sm text-white">
-        🙈 지금 시크릿 모드로
+        <Icon name="monkey" size={20} /> 지금 시크릿 모드로
       </button>
       <p className="mt-2 text-center text-xs text-ink-soft">돌아올 때는 화면을 두 번 톡톡 누르거나(PC는 더블클릭) Esc 키를 누르세요.</p>
     </section>

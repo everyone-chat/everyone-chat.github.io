@@ -847,7 +847,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
             )}
           </div>
           {!isVideoPath(viewer.msg.image_path ?? '') && (
-            <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대 · 꾹 누르면 복사</p>
+            <p className="pb-3 text-center text-[11px] text-[#ffffff]/60">두 손가락으로 벌리거나 두 번 탭하면 확대</p>
           )}
         </div>
       )}

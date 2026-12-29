@@ -316,7 +316,7 @@ export default function RoomScene({ data, people, editable, selected, onSelect, 
               <g transform={`translate(${(p.x - cw / 2).toFixed(1)} ${(p.y - (CANVAS.feet / CANVAS.h) * ch).toFixed(1)})`}>
                 <g className={pr.walking ? 'walk-bob' : undefined} style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}>
                   <g transform={pr.face != null && pr.face < 0 ? `translate(${cw.toFixed(1)} 0) scale(-1 1)` : undefined}>
-                    <CharacterSvg look={pr.look} size={cw} status={pr.status} />
+                    <CharacterSvg look={pr.look} size={cw} status={pr.walking ? undefined : pr.status} />
                   </g>
                 </g>
               </g>

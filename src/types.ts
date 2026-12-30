@@ -52,3 +52,12 @@ export type Friendship = { user_a: string; user_b: string; created_at: string }
 // 두 사람 대화방 키 (작은 ID가 앞)
 export const roomOf = (a: string, b: string) => (a < b ? { room_a: a, room_b: b } : { room_a: b, room_b: a })
 export const peerOf = (m: { room_a: string; room_b: string }, me: string) => (m.room_a === me ? m.room_b : m.room_a)
+
+export function timeAgo(iso: string, now: number) {
+  const m = Math.floor((now - new Date(iso).getTime()) / 60000)
+  if (m < 1) return '방금 전'
+  if (m < 60) return `${m}분 전`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}시간 전`
+  return `${Math.floor(h / 24)}일 전`
+}

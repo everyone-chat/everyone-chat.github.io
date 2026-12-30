@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import IsoScene, { type IPerson } from '../iso/IsoScene'
@@ -7,8 +7,9 @@ import { parseChar, spotFor, type IsoRoom as RoomData } from '../iso/data'
 import { useRoom } from '../room/useRoom'
 import { useRoomInvites, type RoomInvite } from '../room/useRoomInvites'
 import { useRoomLive } from '../room/useRoomLive'
+import { useRoomChat } from '../room/useRoomChat'
 import Icon from '../components/Icon'
-import { STATUSES, isOnline, statusOf, type Profile } from '../types'
+import { STATUSES, isOnline, statusOf, timeAgo, type Profile } from '../types'
 
 type Props = {
   me: Profile
@@ -20,15 +21,6 @@ type Props = {
   onChangeStatus: (status: string) => void
   onGreet: (p: Profile) => void
   onKick: (p: Profile) => Promise<boolean>
-}
-
-function timeAgo(iso: string, now: number) {
-  const m = Math.floor((now - new Date(iso).getTime()) / 60000)
-  if (m < 1) return '방금 전'
-  if (m < 60) return `${m}분 전`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}시간 전`
-  return `${Math.floor(h / 24)}일 전`
 }
 
 // 마이룸: 내 방 또는 초대받은 친구 방. 초대를 수락한 사람끼리 같은 방에서 실시간으로 함께 돌아다님
@@ -152,6 +144,21 @@ function LiveRoom({
   const spotOf = (id: string, i: number) => data.pos[id] ?? spotFor(i)
   const myStart = useMemo(() => spotOf(me.id, Math.max(0, members.findIndex((m) => m.id === me.id) - 1)), []) // eslint-disable-line react-hooks/exhaustive-deps
   const live = useRoomLive(owner.id, me.id, myStart, 2.6)
+  const chat = useRoomChat(owner.id)
+  const [nowT, setNowT] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNowT(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  // 8초 안에 한 말은 머리 위 말풍선으로
+  const sayOf = (id: string) => {
+    for (let i = chat.msgs.length - 1; i >= 0; i--) {
+      const m = chat.msgs[i]
+      if (nowT - new Date(m.created_at).getTime() > 8000) break
+      if (m.sender_id === id) return m.body
+    }
+    return undefined
+  }
 
   const people: IPerson[] = members.map((m, i) => {
     const present = live.here.has(m.id)
@@ -170,6 +177,7 @@ function LiveRoom({
       walking: w?.walking,
       vx: w?.vx,
       vz: w?.vz,
+      say: sayOf(m.id),
     }
   })
 
@@ -226,6 +234,8 @@ function LiveRoom({
           />
         </div>
       </div>
+
+      {!editing && <RoomChat msgs={chat.msgs} send={chat.send} meId={me.id} nameOf={(id) => (members.find((m) => m.id === id) ?? profiles.find((m) => m.id === id))?.nickname ?? '알 수 없음'} />}
 
       <div className="mt-3 px-4 pb-6">
         {editing ? (
@@ -383,6 +393,65 @@ function LiveRoom({
           </div>
         </Sheet>
       )}
+    </div>
+  )
+}
+
+function RoomChat({ msgs, send, meId, nameOf }: { msgs: { id: number; sender_id: string; body: string }[]; send: (t: string) => Promise<boolean>; meId: string; nameOf: (id: string) => string }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const boxRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const b = boxRef.current
+    if (b) b.scrollTop = b.scrollHeight
+  }, [msgs.length])
+  async function submit() {
+    if (!text.trim() || busy) return
+    setBusy(true)
+    const ok = await send(text)
+    setBusy(false)
+    if (ok) setText('')
+  }
+  return (
+    <div className="mt-3 px-4">
+      <section className="rounded-[24px] border-2 border-white bg-white/75 p-3">
+        <div ref={boxRef} className="no-scrollbar mb-2 flex max-h-44 flex-col gap-1.5 overflow-y-auto">
+          {msgs.length === 0 ? (
+            <p className="py-3 text-center text-xs text-ink-soft">방에서 나눈 대화가 여기 보여요. 말하면 캐릭터 머리 위에도 떠요.</p>
+          ) : (
+            msgs.map((m) =>
+              m.sender_id === meId ? (
+                <div key={m.id} className="flex justify-end">
+                  <span className="max-w-[78%] break-words rounded-2xl rounded-br-md bg-accent px-3 py-1.5 text-sm text-white">{m.body}</span>
+                </div>
+              ) : (
+                <div key={m.id} className="flex flex-col items-start">
+                  <span className="mb-0.5 px-1 text-[11px] text-ink-soft">{nameOf(m.sender_id)}</span>
+                  <span className="max-w-[78%] break-words rounded-2xl rounded-bl-md bg-white px-3 py-1.5 text-sm">{m.body}</span>
+                </div>
+              ),
+            )
+          )}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            submit()
+          }}
+          className="flex items-center gap-2"
+        >
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={500}
+            placeholder="방에서 말하기"
+            className="min-w-0 flex-1 rounded-full border-2 border-white bg-white px-4 py-2 text-[16px] outline-none focus:border-accent/40"
+          />
+          <button type="submit" disabled={!text.trim() || busy} className="squish shrink-0 rounded-full bg-accent px-4 py-2 font-cute text-white disabled:opacity-40">
+            보내기
+          </button>
+        </form>
+      </section>
     </div>
   )
 }

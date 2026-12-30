@@ -17,6 +17,8 @@ export type IPerson = {
   vx?: number
   vz?: number
   status?: string
+  /** 방금 한 말 (말풍선) */
+  say?: string
 }
 
 type Props = {
@@ -240,7 +242,8 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
         <text x={fs * 0.35} y={-fs * 0.3} textAnchor="middle" fontSize={fs} fontWeight={700} fill={pr.me ? '#fff' : '#4A4560'} fontFamily="Pretendard Variable, Pretendard, sans-serif">
           {tag}
         </text>
-        {!pr.walking && (
+        {pr.say && <SayBubble text={pr.say} fs={fs} y={pr.walking ? -fs * 1.9 : -fs * 3.75} />}
+        {!pr.walking && !pr.say && (
           <g>
             <rect x={-(st.label.length * fs * 0.9 + fs * 2.2) / 2} y={-fs * 3.35} width={st.label.length * fs * 0.9 + fs * 2.2} height={fs * 1.55} rx={fs * 0.78} fill="#FFFFFF" opacity=".92" />
             <image href={iconSrc(st.img)} x={-(st.label.length * fs * 0.9 + fs * 2.2) / 2 + fs * 0.3} y={-fs * 3.25} width={fs * 1.35} height={fs * 1.35} />
@@ -250,6 +253,27 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
           </g>
         )}
       </g>
+    </g>
+  )
+}
+
+/** 캐릭터 머리 위 말풍선 */
+function SayBubble({ text, fs, y }: { text: string; fs: number; y: number }) {
+  const per = 13
+  const t = text.length > per * 2 ? text.slice(0, per * 2 - 1) + '…' : text
+  const lines = t.length > per ? [t.slice(0, per), t.slice(per)] : [t]
+  const f = fs * 0.95
+  const w = Math.max(...lines.map((l) => l.length)) * f * 0.95 + f * 1.6
+  const h = lines.length * f * 1.3 + f * 0.8
+  return (
+    <g transform={`translate(0 ${y.toFixed(1)})`}>
+      <rect x={-w / 2} y={-h} width={w} height={h} rx={f * 0.8} fill="#FFFFFF" stroke="#F3C6D6" strokeWidth="2" />
+      <path d={`M ${-f * 0.45} -1 L 0 ${f * 0.55} L ${f * 0.45} -1 Z`} fill="#FFFFFF" />
+      {lines.map((l, i) => (
+        <text key={i} x={0} y={-h + f * 0.4 + f * 1.3 * (i + 0.78)} textAnchor="middle" fontSize={f} fontWeight={600} fill="#3D3852" fontFamily="Pretendard Variable, Pretendard, sans-serif">
+          {l}
+        </text>
+      ))}
     </g>
   )
 }

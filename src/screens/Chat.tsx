@@ -8,7 +8,7 @@ import { MAX_FILE_MB, MAX_VIDEO_MB, copyImage, saveMedia, fileKind, fileSizeText
 import FileCard, { fileIcon } from '../components/FileCard'
 import FileViewer from '../components/FileViewer'
 import type { ChatSkin } from '../settings'
-import { isOnline, type Message, type Profile } from '../types'
+import { isOnline, timeAgo, type Message, type Profile } from '../types'
 
 type Props = {
   me: Profile
@@ -460,7 +460,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           <Avatar look={peer.emoji} color={peer.color} size={40} headOnly />
           <div className="min-w-0">
             <h1 className="truncate font-cute text-xl leading-tight">{peer.nickname}</h1>
-            <p className="text-xs text-ink-soft">{isOnline(peer, now) ? <><span className="text-[#3DBE7A]">● </span>접속 중</> : '오프라인'}</p>
+            <p className="text-xs text-ink-soft">{isOnline(peer, now) ? <><span className="text-[#3DBE7A]">● </span>접속 중</> : peer.last_seen ? `오프라인 (마지막 접속 ${timeAgo(peer.last_seen, now)})` : '오프라인'}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

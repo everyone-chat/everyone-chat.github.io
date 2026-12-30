@@ -218,7 +218,7 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
   const fs = 26
   const tag = `${pr.admin ? '👑 ' : ''}${pr.me ? '나' : pr.name}`
   const tagW = Math.min(260, tag.length * fs * 0.92 + 40)
-  const headY = lying ? base.y - 70 : top + 30
+  const headY = lying ? top + (anim === 'lieF' ? 40 : 120) : top + 30
   return (
     <g
       onPointerDown={(e) => {

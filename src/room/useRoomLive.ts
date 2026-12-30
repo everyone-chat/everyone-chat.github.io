@@ -18,12 +18,12 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos, speed = S
   const pos = useRef<Record<string, Walker>>({ [myId]: { ...start, walking: false, face: 1 } })
   const chRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
   // 캐릭터 상호작용: 머리 위 이모지 효과, 손잡기
-  const [fx, setFx] = useState<Record<string, { e: string; until: number }>>({})
+  const [fx, setFx] = useState<Record<string, { e: string; until: number; pose?: string; with?: string }>>({})
   const [holds, setHolds] = useState<Record<string, string>>({})
-  const showFx = (ids: string[], e: string, ms = 2600) =>
+  const showFx = (ids: string[], e: string, ms = 2600, pose?: string) =>
     setFx((f) => {
       const n = { ...f }
-      for (const id of ids) n[id] = { e, until: Date.now() + ms }
+      for (const id of ids) n[id] = { e, until: Date.now() + ms, pose, with: ids.find((x) => x !== id) }
       return n
     })
   const applyHold = (a: string, b: string | null) =>
@@ -99,8 +99,9 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos, speed = S
         targets.current[p.id] = { u: p.u, v: p.v }
       })
       .on('broadcast', { event: 'fx' }, ({ payload }) => {
-        const p = payload as { ids: string[]; e: string; ms?: number }
-        if (Array.isArray(p?.ids) && typeof p.e === 'string') showFx(p.ids, p.e.slice(0, 4), Math.min(5000, p.ms ?? 2600))
+        const p = payload as { ids: string[]; e: string; ms?: number; pose?: string }
+        const pose = ['waveF', 'fiveS', 'hugS'].includes(p?.pose ?? '') ? p.pose : undefined
+        if (Array.isArray(p?.ids) && typeof p.e === 'string') showFx(p.ids, p.e.slice(0, 4), Math.min(5000, p.ms ?? 2600), pose)
       })
       .on('broadcast', { event: 'hold' }, ({ payload }) => {
         const p = payload as { a: string; b: string | null }
@@ -126,9 +127,9 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos, speed = S
   }
 
   /** 머리 위 이모지 효과 (모두에게 보임) */
-  const sendFx = (ids: string[], e: string, ms = 2600) => {
-    showFx(ids, e, ms)
-    chRef.current?.send({ type: 'broadcast', event: 'fx', payload: { ids, e, ms } })
+  const sendFx = (ids: string[], e: string, ms = 2600, pose?: string) => {
+    showFx(ids, e, ms, pose)
+    chRef.current?.send({ type: 'broadcast', event: 'fx', payload: { ids, e, ms, pose } })
   }
   /** 손잡기 시작/끝 (b = null이면 놓기) */
   const hold = (b: string | null) => {

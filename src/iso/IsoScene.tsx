@@ -23,6 +23,9 @@ export type IPerson = {
   fx?: string
   /** 손잡고 있는 상대 */
   holdWith?: string
+  /** 상호작용 동작 (waveF, fiveS, hugS, holdF) */
+  pose?: string
+  poseFlip?: boolean
 }
 
 type Props = {
@@ -39,8 +42,8 @@ type Props = {
   className?: string
 }
 
-const FRAMES: Record<string, number> = { idle: 6, idleB: 1, idleS: 1, walkF: 6, walkB: 6, walkS: 6, sitF: 1, sitS: 1, sitB: 1, lieF: 1, lieB: 1, lieS: 1 }
-const FPS: Record<string, number> = { idle: 3, idleB: 1, idleS: 1, walkF: 9, walkB: 9, walkS: 9, sitF: 1, sitS: 1, sitB: 1, lieF: 1, lieB: 1, lieS: 1 }
+const FRAMES: Record<string, number> = { idle: 6, idleB: 1, idleS: 1, walkF: 6, walkB: 6, walkS: 6, sitF: 1, sitS: 1, sitB: 1, lieF: 1, lieB: 1, lieS: 1, waveF: 4, fiveS: 2, hugS: 1, holdF: 1 }
+const FPS: Record<string, number> = { idle: 3, idleB: 1, idleS: 1, walkF: 9, walkB: 9, walkS: 9, sitF: 1, sitS: 1, sitB: 1, lieF: 1, lieB: 1, lieS: 1, waveF: 6, fiveS: 2.5, hugS: 1, holdF: 1 }
 const ANIMS = Object.keys(FRAMES)
 /** 화면에서 앞뒤 순서 (바닥 지점의 화면 y) */
 const depth = (x: number, z: number) => x * ROOM.ex[1] + z * ROOM.ez[1]
@@ -217,6 +220,9 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
     const p = seat.lie && meta.lie ? 'lie' : 'sit'
     anim = r === 0 ? p + 'F' : r === 2 ? p + 'B' : p + 'S'
     flip = r === 3
+  } else if (pr.pose && !pr.walking && FRAMES[pr.pose]) {
+    anim = pr.pose
+    flip = !!pr.poseFlip
   } else if (pr.walking) {
     anim = side ? 'walkS' : up ? 'walkB' : 'walkF'
     flip = side && sdx < 0

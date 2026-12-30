@@ -182,6 +182,20 @@ function LiveRoom({
       holdWith: live.holds[m.id] && live.here.has(live.holds[m.id]) ? live.holds[m.id] : undefined,
     }
   })
+  // 상호작용 동작: 상대 쪽을 바라보게
+  for (const p of people) {
+    const f = live.fx[p.id]
+    const partner = (id?: string) => people.find((x) => x.id === id)
+    if (f && f.until > nowT && f.pose) {
+      const q = partner(f.with)
+      p.pose = f.pose
+      p.poseFlip = f.pose.endsWith('S') ? !!q && q.x < p.x : false
+    } else if (p.holdWith) {
+      const q = partner(p.holdWith)
+      p.pose = 'holdF'
+      p.poseFlip = !!q && q.x < p.x
+    }
+  }
 
   // ---- 캐릭터 상호작용 ----
   const posOf = (id: string) => {
@@ -202,7 +216,7 @@ function LiveRoom({
       const t = live.targetOf(myHold)
       const mine = live.targetOf(me.id)
       if (!t) return
-      const d = clampFloor(t.u + holdSide.current * 0.75, t.v)
+      const d = clampFloor(t.u + holdSide.current * 1.35, t.v)
       if (!mine || Math.hypot(mine.u - d.x, mine.v - d.z) > 0.3) live.walkTo(d.x, d.z)
     }, 300)
     return () => clearInterval(id)
@@ -229,7 +243,7 @@ function LiveRoom({
     setActMsg('')
     const later = (ms: number, f: () => void) => window.setTimeout(f, ms)
     if (kind === 'hand') {
-      const ms = goNear(target, 0.75)
+      const ms = goNear(target, 1.35)
       later(ms, () => {
         live.hold(target)
         live.sendFx([me.id, target], '🤝')
@@ -247,11 +261,12 @@ function LiveRoom({
       if (myHold) live.hold(null)
       walk(s0.x, s0.z, true)
     } else {
-      const gap = kind === 'hug' ? 0.45 : kind === 'five' ? 0.7 : 1.0
+      const gap = kind === 'hug' ? 0.85 : kind === 'five' ? 1.25 : 1.6
+      const pose = kind === 'hug' ? 'hugS' : kind === 'five' ? 'fiveS' : kind === 'wave' ? 'waveF' : undefined
       const e = kind === 'hug' ? '🤗' : kind === 'five' ? '🙌' : kind === 'heart' ? '💗' : '👋'
       if (kind === 'heart') return live.sendFx([me.id, target], e)
       const ms = goNear(target, gap)
-      later(ms, () => live.sendFx([me.id, target], e))
+      later(ms, () => live.sendFx([me.id, target], e, 2800, pose))
     }
   }
 

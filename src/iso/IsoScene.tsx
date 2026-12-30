@@ -19,6 +19,10 @@ export type IPerson = {
   status?: string
   /** 방금 한 말 (말풍선) */
   say?: string
+  /** 머리 위 이모지 효과 */
+  fx?: string
+  /** 손잡고 있는 상대 */
+  holdWith?: string
 }
 
 type Props = {
@@ -44,7 +48,7 @@ const depth = (x: number, z: number) => x * ROOM.ex[1] + z * ROOM.ez[1]
 const VIEW_W = 900
 const VIEW_H = 900
 
-function seatsOf(it: IsoItem) {
+export function seatsOf(it: IsoItem) {
   return (SEATS[it.kind] ?? []).map((s) => {
     const o = rot(s.x, s.z, it.r)
     return { x: it.x + o.x, z: it.z + o.z, y: s.y, lie: !!s.lie, item: it }
@@ -168,6 +172,19 @@ export default function IsoScene({ data, people, editable, selected, onSelect, o
       <image href={`${ASSET}room.webp${AV}`} x={0} y={0} width={ROOM.w} height={ROOM.h} />
       {rugs}
       {objs.map((o) => o.el)}
+      {people
+        .filter((p) => p.holdWith && p.id < p.holdWith)
+        .map((p) => {
+          const q = people.find((x) => x.id === p.holdWith)
+          if (!q) return null
+          const a = toScreen(p.x, 1.0, p.z)
+          const b = toScreen(q.x, 1.0, q.z)
+          return (
+            <text key={'h' + p.id} x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} textAnchor="middle" fontSize={44} style={{ pointerEvents: 'none' }}>
+              💞
+            </text>
+          )
+        })}
     </svg>
   )
 }
@@ -242,6 +259,11 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
         <text x={fs * 0.35} y={-fs * 0.3} textAnchor="middle" fontSize={fs} fontWeight={700} fill={pr.me ? '#fff' : '#4A4560'} fontFamily="Pretendard Variable, Pretendard, sans-serif">
           {tag}
         </text>
+        {pr.fx && (
+          <text x={0} y={-fs * (pr.say ? 6.2 : pr.walking ? 2.4 : 4.1)} textAnchor="middle" fontSize={fs * 2.3} className="fx-pop">
+            {pr.fx}
+          </text>
+        )}
         {pr.say && <SayBubble text={pr.say} fs={fs} y={pr.walking ? -fs * 1.9 : -fs * 3.75} />}
         {!pr.walking && !pr.say && (
           <g>

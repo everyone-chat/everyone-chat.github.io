@@ -17,6 +17,28 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos, speed = S
   const targets = useRef<Record<string, Pos>>({ [myId]: start })
   const pos = useRef<Record<string, Walker>>({ [myId]: { ...start, walking: false, face: 1 } })
   const chRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
+  // 캐릭터 상호작용: 머리 위 이모지 효과, 손잡기
+  const [fx, setFx] = useState<Record<string, { e: string; until: number }>>({})
+  const [holds, setHolds] = useState<Record<string, string>>({})
+  const showFx = (ids: string[], e: string, ms = 2600) =>
+    setFx((f) => {
+      const n = { ...f }
+      for (const id of ids) n[id] = { e, until: Date.now() + ms }
+      return n
+    })
+  const applyHold = (a: string, b: string | null) =>
+    setHolds((h) => {
+      const n = { ...h }
+      const old = n[a]
+      if (old) delete n[old]
+      delete n[a]
+      if (b) {
+        if (n[b]) delete n[n[b]]
+        n[a] = b
+        n[b] = a
+      }
+      return n
+    })
 
   // 걷기 애니메이션
   useEffect(() => {
@@ -76,6 +98,14 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos, speed = S
         if (!pos.current[p.id]) pos.current[p.id] = { u: p.u, v: p.v, walking: false, face: 1 }
         targets.current[p.id] = { u: p.u, v: p.v }
       })
+      .on('broadcast', { event: 'fx' }, ({ payload }) => {
+        const p = payload as { ids: string[]; e: string; ms?: number }
+        if (Array.isArray(p?.ids) && typeof p.e === 'string') showFx(p.ids, p.e.slice(0, 4), Math.min(5000, p.ms ?? 2600))
+      })
+      .on('broadcast', { event: 'hold' }, ({ payload }) => {
+        const p = payload as { a: string; b: string | null }
+        if (p?.a) applyHold(p.a, p.b ?? null)
+      })
       .subscribe((s) => {
         if (s === 'SUBSCRIBED') ch.track({ ...targets.current[myId] })
       })
@@ -95,5 +125,18 @@ export function useRoomLive(ownerId: string, myId: string, start: Pos, speed = S
     }
   }
 
-  return { here, walkers, walkTo }
+  /** 머리 위 이모지 효과 (모두에게 보임) */
+  const sendFx = (ids: string[], e: string, ms = 2600) => {
+    showFx(ids, e, ms)
+    chRef.current?.send({ type: 'broadcast', event: 'fx', payload: { ids, e, ms } })
+  }
+  /** 손잡기 시작/끝 (b = null이면 놓기) */
+  const hold = (b: string | null) => {
+    applyHold(myId, b)
+    chRef.current?.send({ type: 'broadcast', event: 'hold', payload: { a: myId, b } })
+  }
+
+  const targetOf = (id: string) => targets.current[id]
+
+  return { here, walkers, walkTo, fx, sendFx, holds, hold, targetOf }
 }

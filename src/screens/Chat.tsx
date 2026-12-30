@@ -459,8 +459,15 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           </button>
           <Avatar look={peer.emoji} color={peer.color} size={40} headOnly />
           <div className="min-w-0">
-            <h1 className="truncate font-cute text-xl leading-tight">{peer.nickname}</h1>
-            <p className="text-xs text-ink-soft">{isOnline(peer, now) ? <><span className="text-[#3DBE7A]">● </span>접속 중</> : peer.last_seen ? `오프라인 (마지막 접속 ${timeAgo(peer.last_seen, now)})` : '오프라인'}</p>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <h1 className="truncate font-cute text-xl leading-tight">{peer.nickname}</h1>
+              {isOnline(peer, now) ? (
+                <span className="shrink-0 rounded-full bg-[#E3F6EC] px-2 py-0.5 text-[11px] font-bold text-[#2E9E62]">● 온라인</span>
+              ) : (
+                <span className="shrink-0 rounded-full bg-[#EEEAF3] px-2 py-0.5 text-[11px] font-bold text-ink-soft">오프라인</span>
+              )}
+            </div>
+            {!isOnline(peer, now) && peer.last_seen && <p className="text-xs text-ink-soft">마지막 접속 {timeAgo(peer.last_seen, now)}</p>}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

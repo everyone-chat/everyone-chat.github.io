@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
-import IsoScene, { type IPerson } from '../iso/IsoScene'
+import IsoScene, { seatsOf, type IPerson } from '../iso/IsoScene'
 import IsoEditor, { moveItem } from '../iso/IsoEditor'
-import { parseChar, spotFor, type IsoRoom as RoomData } from '../iso/data'
+import { clampFloor, parseChar, spotFor, type IsoRoom as RoomData } from '../iso/data'
 import { useRoom } from '../room/useRoom'
 import { useRoomInvites, type RoomInvite } from '../room/useRoomInvites'
 import { useRoomLive } from '../room/useRoomLive'
@@ -178,10 +178,85 @@ function LiveRoom({
       vx: w?.vx,
       vz: w?.vz,
       say: sayOf(m.id),
+      fx: live.fx[m.id] && live.fx[m.id].until > nowT ? live.fx[m.id].e : undefined,
+      holdWith: live.holds[m.id] && live.here.has(live.holds[m.id]) ? live.holds[m.id] : undefined,
     }
   })
 
-  function walk(u: number, v: number) {
+  // ---- 캐릭터 상호작용 ----
+  const posOf = (id: string) => {
+    const w = live.walkers[id]
+    if (w) return { x: w.u, z: w.v }
+    const p = people.find((x) => x.id === id)
+    return p ? { x: p.x, z: p.z } : null
+  }
+  const myHold = live.holds[me.id]
+  const holdSide = useRef(1)
+  useEffect(() => {
+    if (!myHold) return
+    const a = posOf(me.id)
+    const b = posOf(myHold)
+    holdSide.current = a && b && a.x < b.x ? -1 : 1
+    // 상대가 걸어가는 곳 옆으로 따라감
+    const id = window.setInterval(() => {
+      const t = live.targetOf(myHold)
+      const mine = live.targetOf(me.id)
+      if (!t) return
+      const d = clampFloor(t.u + holdSide.current * 0.75, t.v)
+      if (!mine || Math.hypot(mine.u - d.x, mine.v - d.z) > 0.3) live.walkTo(d.x, d.z)
+    }, 300)
+    return () => clearInterval(id)
+  }, [myHold]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function goNear(target: string, gap: number) {
+    const a = posOf(me.id)
+    const b = posOf(target)
+    if (!a || !b) return 0
+    const side = a.x < b.x ? -1 : 1
+    const d = clampFloor(b.x + side * gap, b.z)
+    const dist = Math.hypot(d.x - a.x, d.z - a.z)
+    walk(d.x, d.z, true)
+    return (dist / 2.6) * 1000 + 150
+  }
+  const [actMsg, setActMsg] = useState('')
+  useEffect(() => {
+    if (!actMsg) return
+    const t = window.setTimeout(() => setActMsg(''), 2200)
+    return () => clearTimeout(t)
+  }, [actMsg])
+  function act(kind: string, target: string) {
+    setProfileId(null)
+    setActMsg('')
+    const later = (ms: number, f: () => void) => window.setTimeout(f, ms)
+    if (kind === 'hand') {
+      const ms = goNear(target, 0.75)
+      later(ms, () => {
+        live.hold(target)
+        live.sendFx([me.id, target], '🤝')
+      })
+    } else if (kind === 'sit') {
+      const b = posOf(target)
+      if (!b) return
+      const all = data.items.flatMap(seatsOf)
+      const taken = (s: { x: number; z: number }) => people.some((p) => p.id !== me.id && Math.hypot(p.x - s.x, p.z - s.z) < 0.15)
+      const hisSeat = all.find((s) => Math.hypot(s.x - b.x, s.z - b.z) < 0.15)
+      const pool = (hisSeat ? all.filter((s) => s.item.id === hisSeat.item.id) : []).filter((s) => !taken(s))
+      const list = (pool.length ? pool : all.filter((s) => !taken(s))).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))
+      const s0 = list[0]
+      if (!s0) return setActMsg('앉을 자리가 없어요')
+      if (myHold) live.hold(null)
+      walk(s0.x, s0.z, true)
+    } else {
+      const gap = kind === 'hug' ? 0.45 : kind === 'five' ? 0.7 : 1.0
+      const e = kind === 'hug' ? '🤗' : kind === 'five' ? '🙌' : kind === 'heart' ? '💗' : '👋'
+      if (kind === 'heart') return live.sendFx([me.id, target], e)
+      const ms = goNear(target, gap)
+      later(ms, () => live.sendFx([me.id, target], e))
+    }
+  }
+
+  function walk(u: number, v: number, keepHold = false) {
+    if (!keepHold && live.holds[me.id] && !live.here.has(live.holds[me.id])) live.hold(null)
     live.walkTo(u, v)
     // 마지막 자리 기억 (다음에 들어왔을 때 / 다른 사람이 볼 때)
     update((d) => ({ ...d, pos: { ...d.pos, [me.id]: { u, v } } }))
@@ -214,7 +289,7 @@ function LiveRoom({
       </header>
 
       <div className="px-2">
-        <div className="overflow-hidden rounded-3xl border-2 border-white shadow-[0_8px_24px_rgba(120,110,170,0.15)]">
+        <div className="relative overflow-hidden rounded-3xl border-2 border-white shadow-[0_8px_24px_rgba(120,110,170,0.15)]">
           <IsoScene
             data={data}
             people={people}
@@ -232,6 +307,12 @@ function LiveRoom({
             }}
             className="block aspect-square h-auto w-full"
           />
+          {myHold && (
+            <button onClick={() => live.hold(null)} className="squish absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-sm shadow">
+              💞 {members.find((m) => m.id === myHold)?.nickname ?? ''}와 손잡는 중 · 놓기
+            </button>
+          )}
+          {actMsg && <p className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-sm shadow">{actMsg}</p>}
         </div>
       </div>
 
@@ -344,6 +425,34 @@ function LiveRoom({
                 {sel.id === me.id || isOnline(sel, now) ? '🟢 지금 접속 중' : `마지막 접속 ${timeAgo(sel.last_seen, now)}`}
               </p>
             </div>
+            {sel.id !== me.id && live.here.has(sel.id) && !editing && (
+              <div className="grid w-full grid-cols-3 gap-2">
+                {[
+                  ['hand', myHold === sel.id ? '손 놓기' : '손잡기', '🤝'],
+                  ['sit', '옆에 앉기', '🪑'],
+                  ['wave', '인사하기', '👋'],
+                  ['five', '하이파이브', '🙌'],
+                  ['hug', '안아주기', '🤗'],
+                  ['heart', '하트 보내기', '💗'],
+                ].map(([k, label, e]) => (
+                  <button
+                    key={k}
+                    onClick={() => {
+                      if (k === 'hand' && myHold === sel.id) {
+                        live.hold(null)
+                        setProfileId(null)
+                        return
+                      }
+                      act(k, sel.id)
+                    }}
+                    className="squish flex flex-col items-center gap-0.5 rounded-2xl bg-white py-2.5 text-xs shadow-sm"
+                  >
+                    <span className="text-2xl">{e}</span>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {sel.id !== me.id && (
               <button
                 onClick={() => {
@@ -397,14 +506,15 @@ function LiveRoom({
   )
 }
 
-function RoomChat({ msgs, send, meId, nameOf }: { msgs: { id: number; sender_id: string; body: string }[]; send: (t: string) => Promise<boolean>; meId: string; nameOf: (id: string) => string }) {
+function RoomChat({ msgs, send, meId, nameOf }: { msgs: { id: number; sender_id: string; body: string; created_at: string }[]; send: (t: string) => Promise<boolean>; meId: string; nameOf: (id: string) => string }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const b = boxRef.current
     if (b) b.scrollTop = b.scrollHeight
-  }, [msgs.length])
+  }, [msgs.length, open])
   async function submit() {
     if (!text.trim() || busy) return
     setBusy(true)
@@ -412,46 +522,70 @@ function RoomChat({ msgs, send, meId, nameOf }: { msgs: { id: number; sender_id:
     setBusy(false)
     if (ok) setText('')
   }
+  const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })
+  const form = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+      className="flex items-center gap-2"
+    >
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={500}
+        placeholder="방에서 말하기"
+        className="min-w-0 flex-1 rounded-full border-2 border-white bg-white px-4 py-2 text-[16px] outline-none focus:border-accent/40"
+      />
+      <button type="submit" disabled={!text.trim() || busy} className="squish shrink-0 rounded-full bg-accent px-4 py-2 font-cute text-white disabled:opacity-40">
+        보내기
+      </button>
+    </form>
+  )
   return (
     <div className="mt-3 px-4">
-      <section className="rounded-[24px] border-2 border-white bg-white/75 p-3">
-        <div ref={boxRef} className="no-scrollbar mb-2 flex max-h-44 flex-col gap-1.5 overflow-y-auto">
-          {msgs.length === 0 ? (
-            <p className="py-3 text-center text-xs text-ink-soft">방에서 나눈 대화가 여기 보여요. 말하면 캐릭터 머리 위에도 떠요.</p>
-          ) : (
-            msgs.map((m) =>
-              m.sender_id === meId ? (
-                <div key={m.id} className="flex justify-end">
-                  <span className="max-w-[78%] break-words rounded-2xl rounded-br-md bg-accent px-3 py-1.5 text-sm text-white">{m.body}</span>
-                </div>
+      <div className="flex items-center gap-2 rounded-[24px] border-2 border-white bg-white/75 p-2">
+        <button onClick={() => setOpen(true)} className="squish shrink-0 rounded-full bg-white px-3 py-2 text-sm shadow-sm" aria-label="대화 보기">
+          💬 {msgs.length > 0 ? msgs.length : ''}
+        </button>
+        <div className="min-w-0 flex-1">{form}</div>
+      </div>
+      {open && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-[#2B2540]/45 backdrop-blur-sm" onClick={() => setOpen(false)}>
+          <div className="mx-auto mt-auto flex max-h-[78vh] w-full max-w-md flex-col rounded-t-[28px] bg-white/80 p-4 backdrop-blur-md" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="font-cute text-lg">방 대화</h2>
+              <button onClick={() => setOpen(false)} className="squish grid h-9 w-9 place-items-center rounded-full bg-white text-lg" aria-label="닫기">
+                ✕
+              </button>
+            </div>
+            <div ref={boxRef} className="no-scrollbar mb-3 flex min-h-[30vh] flex-1 flex-col gap-2 overflow-y-auto">
+              {msgs.length === 0 ? (
+                <p className="py-8 text-center text-sm text-ink-soft">아직 나눈 대화가 없어요.</p>
               ) : (
-                <div key={m.id} className="flex flex-col items-start">
-                  <span className="mb-0.5 px-1 text-[11px] text-ink-soft">{nameOf(m.sender_id)}</span>
-                  <span className="max-w-[78%] break-words rounded-2xl rounded-bl-md bg-white px-3 py-1.5 text-sm">{m.body}</span>
-                </div>
-              ),
-            )
-          )}
+                msgs.map((m) =>
+                  m.sender_id === meId ? (
+                    <div key={m.id} className="flex items-end justify-end gap-1">
+                      <span className="text-[10px] text-ink-soft">{hhmm(m.created_at)}</span>
+                      <span className="max-w-[75%] break-words rounded-2xl rounded-br-md bg-accent px-3 py-1.5 text-sm text-white">{m.body}</span>
+                    </div>
+                  ) : (
+                    <div key={m.id} className="flex flex-col items-start">
+                      <span className="mb-0.5 px-1 text-[11px] text-ink-soft">{nameOf(m.sender_id)}</span>
+                      <div className="flex items-end gap-1">
+                        <span className="max-w-[75%] break-words rounded-2xl rounded-bl-md bg-white px-3 py-1.5 text-sm">{m.body}</span>
+                        <span className="text-[10px] text-ink-soft">{hhmm(m.created_at)}</span>
+                      </div>
+                    </div>
+                  ),
+                )
+              )}
+            </div>
+            {form}
+          </div>
         </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-          className="flex items-center gap-2"
-        >
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={500}
-            placeholder="방에서 말하기"
-            className="min-w-0 flex-1 rounded-full border-2 border-white bg-white px-4 py-2 text-[16px] outline-none focus:border-accent/40"
-          />
-          <button type="submit" disabled={!text.trim() || busy} className="squish shrink-0 rounded-full bg-accent px-4 py-2 font-cute text-white disabled:opacity-40">
-            보내기
-          </button>
-        </form>
-      </section>
+      )}
     </div>
   )
 }

@@ -129,3 +129,12 @@
 /* 방에서 걸을 때 통통 */
 @keyframes walk-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4%) } }
 .walk-bob { animation: walk-bob 0.32s ease-in-out infinite; }
+
+/* 마이룸 캐릭터 상호작용 이모지 */
+@keyframes fx-pop {
+  0% { transform: translateY(14px) scale(0.4); opacity: 0; }
+  20% { transform: translateY(0) scale(1.15); opacity: 1; }
+  35% { transform: scale(1); }
+  100% { transform: translateY(-10px); opacity: 1; }
+}
+.fx-pop { animation: fx-pop 1.2s ease-out both; transform-box: fill-box; transform-origin: center bottom; }

@@ -259,10 +259,10 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
 
 /** 캐릭터 머리 위 말풍선 */
 function SayBubble({ text, fs, y }: { text: string; fs: number; y: number }) {
-  const per = 13
+  const per = 12
   const t = text.length > per * 2 ? text.slice(0, per * 2 - 1) + '…' : text
   const lines = t.length > per ? [t.slice(0, per), t.slice(per)] : [t]
-  const f = fs * 0.95
+  const f = fs * 1.15
   const w = Math.max(...lines.map((l) => l.length)) * f * 0.95 + f * 1.6
   const h = lines.length * f * 1.3 + f * 0.8
   return (

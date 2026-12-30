@@ -140,7 +140,7 @@ export default function IsoScene({ data, people, editable, selected, onSelect, o
   for (const pr of people) {
     const seat = !pr.walking ? seats.find((s) => Math.hypot(s.x - pr.x, s.z - pr.z) < 0.12) : undefined
     objs.push({
-      key: seat ? depth(seat.item.x, seat.item.z) + 30 : depth(pr.x, pr.z + 0.45),
+      key: seat ? depth(seat.item.x, seat.item.z) + (seat.item.r === 2 && !seat.lie ? -1 : 30) : depth(pr.x, pr.z + 0.45),
       el: <PersonG key={'p' + pr.id} pr={pr} seat={seat} now={now} onTap={() => onTapPerson?.(pr.id)} />,
     })
   }

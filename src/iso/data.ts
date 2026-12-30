@@ -54,7 +54,7 @@ export const SMALL = new Set(['Lamp', 'Computer', 'TV', 'Mug', 'Books'])
 
 /** 앉는 자리 (가구 기준, 회전 0일 때 / 정면 = +z) */
 export const SEATS: Record<string, { x: number; z: number; y: number; lie?: boolean }[]> = {
-  Sofa: [{ x: -0.75, z: 0.05, y: 0.62 }, { x: 0.75, z: 0.05, y: 0.62 }],
+  Sofa: [{ x: -0.75, z: 0.3, y: 0.55 }, { x: 0.75, z: 0.3, y: 0.55 }],
   Chair: [{ x: 0, z: 0, y: 0.72 }],
   Pouf: [{ x: 0, z: 0, y: 0.78 }],
   Bed: [{ x: -0.6, z: -0.25, y: 0.95, lie: true }, { x: 0.6, z: -0.25, y: 0.95, lie: true }],

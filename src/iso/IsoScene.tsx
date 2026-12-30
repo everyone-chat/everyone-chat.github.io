@@ -33,8 +33,8 @@ type Props = {
   className?: string
 }
 
-const FRAMES: Record<string, number> = { idle: 6, idleB: 1, idleS: 1, walkF: 6, walkB: 6, walkS: 6, sitF: 1, sitS: 1, sitB: 1 }
-const FPS: Record<string, number> = { idle: 3, idleB: 1, idleS: 1, walkF: 9, walkB: 9, walkS: 9, sitF: 1, sitS: 1, sitB: 1 }
+const FRAMES: Record<string, number> = { idle: 6, idleB: 1, idleS: 1, walkF: 6, walkB: 6, walkS: 6, sitF: 1, sitS: 1, sitB: 1, lieF: 1, lieB: 1, lieS: 1 }
+const FPS: Record<string, number> = { idle: 3, idleB: 1, idleS: 1, walkF: 9, walkB: 9, walkS: 9, sitF: 1, sitS: 1, sitB: 1, lieF: 1, lieB: 1, lieS: 1 }
 const ANIMS = Object.keys(FRAMES)
 /** 화면에서 앞뒤 순서 (바닥 지점의 화면 y) */
 const depth = (x: number, z: number) => x * ROOM.ex[1] + z * ROOM.ez[1]
@@ -45,7 +45,7 @@ const VIEW_H = 900
 function seatsOf(it: IsoItem) {
   return (SEATS[it.kind] ?? []).map((s) => {
     const o = rot(s.x, s.z, it.r)
-    return { x: it.x + o.x, z: it.z + o.z, y: s.y, item: it }
+    return { x: it.x + o.x, z: it.z + o.z, y: s.y, lie: !!s.lie, item: it }
   })
 }
 
@@ -184,7 +184,7 @@ function ItemG({ it, sel, editable, onDown }: { it: IsoItem; sel: boolean; edita
   )
 }
 
-function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z: number; y: number; item: IsoItem }; now: number; onTap: () => void }) {
+function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z: number; y: number; lie: boolean; item: IsoItem }; now: number; onTap: () => void }) {
   const meta = CHAR[pr.char] ?? CHAR.F12
   // 움직이는 방향 → 화면에서 왼쪽/오른쪽, 위/아래
   const sdx = (pr.vx ?? 0) * ROOM.ex[0] + (pr.vz ?? 0) * ROOM.ez[0]
@@ -195,7 +195,8 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
   let flip = false
   if (seat) {
     const r = seat.item.r
-    anim = r === 0 ? 'sitF' : r === 2 ? 'sitB' : 'sitS'
+    const p = seat.lie && meta.lie ? 'lie' : 'sit'
+    anim = r === 0 ? p + 'F' : r === 2 ? p + 'B' : p + 'S'
     flip = r === 3
   } else if (pr.walking) {
     anim = side ? 'walkS' : up ? 'walkB' : 'walkF'
@@ -207,14 +208,17 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
   const n = FRAMES[anim]
   const k = (Math.floor((now / 1000) * FPS[anim]) + pr.id.charCodeAt(0)) % n
   const base = seat ? toScreen(seat.x, seat.y, seat.z) : toScreen(pr.x, 0, pr.z)
-  const [ax, ay] = seat ? meta.hip : meta.feet
+  const lying = !!seat?.lie && !!meta.lie
+  const [ax, ay] = lying ? meta.lie!.c : seat ? meta.hip : meta.feet
+  const fw = lying ? meta.lie!.w : meta.w
+  const fh = lying ? meta.lie!.h : meta.h
   const left = base.x - ax
   const top = base.y - ay
   const st = statusOf(pr.status ?? 'rest')
-  const fs = 15
+  const fs = 26
   const tag = `${pr.admin ? '👑 ' : ''}${pr.me ? '나' : pr.name}`
-  const tagW = Math.min(150, tag.length * fs * 0.92 + 26)
-  const headY = top + 8
+  const tagW = Math.min(260, tag.length * fs * 0.92 + 40)
+  const headY = lying ? base.y - 70 : top + 30
   return (
     <g
       onPointerDown={(e) => {
@@ -225,21 +229,22 @@ function PersonG({ pr, seat, now, onTap }: { pr: IPerson; seat?: { x: number; z:
     >
       {!seat && <ellipse cx={base.x} cy={base.y} rx={30} ry={11} fill="#3A2E3F" opacity=".13" />}
       <clipPath id={`cp${pr.id}`}>
-        <rect x={left} y={top} width={meta.w} height={meta.h} />
+        <rect x={left} y={top} width={fw} height={fh} />
       </clipPath>
       <g transform={flip ? `translate(${(2 * base.x).toFixed(1)} 0) scale(-1 1)` : undefined} clipPath={`url(#cp${pr.id})`}>
-        <image href={`${ASSET}c_${pr.char}_${anim}.webp${AV}`} x={left - k * meta.w} y={top} width={meta.w * n} height={meta.h} />
+        <image href={`${ASSET}c_${pr.char}_${anim}.webp${AV}`} x={left - k * fw} y={top} width={fw * n} height={fh} />
       </g>
       <g transform={`translate(${base.x.toFixed(1)} ${headY.toFixed(1)})`} style={{ pointerEvents: 'none' }}>
         <rect x={-tagW / 2} y={-fs * 1.5} width={tagW} height={fs * 1.55} rx={fs * 0.78} fill={pr.me ? '#FF8FB1' : '#FFFFFF'} opacity=".95" />
         <circle cx={-tagW / 2 + fs * 0.75} cy={-fs * 0.72} r={fs * 0.28} fill={pr.online || pr.me ? '#3DBE7A' : '#C9C3D6'} />
-        <text x={fs * 0.35} y={-fs * 0.3} textAnchor="middle" fontSize={fs} fill={pr.me ? '#fff' : '#4A4560'} fontFamily="Pretendard Variable, Pretendard, sans-serif">
+        <text x={fs * 0.35} y={-fs * 0.3} textAnchor="middle" fontSize={fs} fontWeight={700} fill={pr.me ? '#fff' : '#4A4560'} fontFamily="Pretendard Variable, Pretendard, sans-serif">
           {tag}
         </text>
         {!pr.walking && (
           <g>
-            <image href={iconSrc(st.img)} x={-st.label.length * fs * 0.46 - fs * 1.4} y={-fs * 3.15} width={fs * 1.35} height={fs * 1.35} />
-            <text x={fs * 0.1} y={-fs * 2.0} textAnchor="middle" fontSize={fs * 0.9} fill="#4A4560" fontFamily="Pretendard Variable, Pretendard, sans-serif">
+            <rect x={-(st.label.length * fs * 0.9 + fs * 2.2) / 2} y={-fs * 3.35} width={st.label.length * fs * 0.9 + fs * 2.2} height={fs * 1.55} rx={fs * 0.78} fill="#FFFFFF" opacity=".92" />
+            <image href={iconSrc(st.img)} x={-(st.label.length * fs * 0.9 + fs * 2.2) / 2 + fs * 0.3} y={-fs * 3.25} width={fs * 1.35} height={fs * 1.35} />
+            <text x={fs * 0.7} y={-fs * 2.15} textAnchor="middle" fontSize={fs * 0.9} fontWeight={600} fill="#4A4560" fontFamily="Pretendard Variable, Pretendard, sans-serif">
               {st.label}
             </text>
           </g>

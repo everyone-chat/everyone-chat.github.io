@@ -7,7 +7,7 @@ import ISO from './iso.json'
 export const ROOM = ISO.room as { w: number; h: number; o: number[]; ex: number[]; ey: number[]; ez: number[]; ppu: number }
 export type FurnMeta = { size: number; anchor: number[][] }
 export const FURN = ISO.furn as unknown as Record<string, FurnMeta>
-export const CHAR = ISO.chars as unknown as Record<string, { w: number; h: number; feet: number[]; hip: number[] }>
+export const CHAR = ISO.chars as unknown as Record<string, { w: number; h: number; feet: number[]; hip: number[]; lie?: { w: number; h: number; c: number[] } }>
 declare const __ASSET_V__: string
 export const ASSET = import.meta.env.BASE_URL + 'iso/'
 /** 배포 때마다 바뀌는 꼬리표 (예전 그림이 캐시에 남지 않게) */
@@ -53,11 +53,11 @@ export const TOP_OF: Record<string, number> = { Nightstand: 1.11, Desk: 1.51, Co
 export const SMALL = new Set(['Lamp', 'Computer', 'TV', 'Mug', 'Books'])
 
 /** 앉는 자리 (가구 기준, 회전 0일 때 / 정면 = +z) */
-export const SEATS: Record<string, { x: number; z: number; y: number }[]> = {
+export const SEATS: Record<string, { x: number; z: number; y: number; lie?: boolean }[]> = {
   Sofa: [{ x: -0.75, z: 0.05, y: 0.62 }, { x: 0.75, z: 0.05, y: 0.62 }],
   Chair: [{ x: 0, z: 0, y: 0.72 }],
   Pouf: [{ x: 0, z: 0, y: 0.78 }],
-  Bed: [{ x: -0.55, z: 1.55, y: 0.72 }, { x: 0.55, z: 1.55, y: 0.72 }],
+  Bed: [{ x: -0.6, z: -0.25, y: 0.95, lie: true }, { x: 0.6, z: -0.25, y: 0.95, lie: true }],
 }
 /** 회전 r(0~3, 90도씩)만큼 돌린 위치 */
 export function rot(x: number, z: number, r: number) {

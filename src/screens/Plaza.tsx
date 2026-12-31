@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
+import ProfileSheet from '../components/ProfileSheet'
 import IsoScene, { seatsOf, type IPerson } from '../iso/IsoScene'
 import IsoEditor, { moveItem } from '../iso/IsoEditor'
 import { clampFloor, parseChar, spotFor, type IsoRoom as RoomData } from '../iso/data'
@@ -9,7 +10,7 @@ import { useRoomInvites, type RoomInvite } from '../room/useRoomInvites'
 import { useRoomLive } from '../room/useRoomLive'
 import { useRoomChat } from '../room/useRoomChat'
 import Icon from '../components/Icon'
-import { STATUSES, isOnline, statusOf, timeAgo, type Profile } from '../types'
+import { STATUSES, statusOf, type Profile } from '../types'
 
 type Props = {
   me: Profile
@@ -137,9 +138,8 @@ function LiveRoom({
   const [profileId, setProfileId] = useState<string | null>(null)
   const [statusOpen, setStatusOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
-  const [confirmKick, setConfirmKick] = useState(false)
-  const [kickError, setKickError] = useState('')
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [confirmRoomKick, setConfirmRoomKick] = useState(false)
 
   const spotOf = (id: string, i: number) => data.pos[id] ?? spotFor(i)
   const myStart = useMemo(() => spotOf(me.id, Math.max(0, members.findIndex((m) => m.id === me.id) - 1)), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -317,8 +317,7 @@ function LiveRoom({
             onTapPerson={(id) => {
               if (editing) return
               setProfileId(id)
-              setConfirmKick(false)
-              setKickError('')
+              setConfirmRoomKick(false)
             }}
             className="block aspect-square h-auto w-full"
           />
@@ -425,76 +424,62 @@ function LiveRoom({
       )}
 
       {sel && (
-        <Sheet onClose={() => setProfileId(null)}>
-          <div className="flex flex-col items-center gap-3 pb-4">
-            <Avatar look={sel.emoji} size={92} status={sel.status} />
-            <div className="text-center">
-              <h2 className="font-cute text-2xl">
-                {sel.is_admin && <Icon name="crown" size={24} className="mr-1" />}
-                {sel.id === me.id ? `${sel.nickname} (나)` : sel.nickname}
-              </h2>
-              <p className="mt-1 text-ink-soft">
-                <Icon name={statusOf(sel.status).img} size={18} /> {statusOf(sel.status).label}
-              </p>
-              <p className="mt-1 text-xs text-ink-soft">
-                {sel.id === me.id || isOnline(sel, now) ? '🟢 지금 접속 중' : `마지막 접속 ${timeAgo(sel.last_seen, now)}`}
-              </p>
-            </div>
-            {sel.id !== me.id && live.here.has(sel.id) && !editing && (
-              <div className="grid w-full grid-cols-3 gap-2">
-                {[
-                  ['hand', myHold === sel.id ? '손 놓기' : '손잡기', '🤝'],
-                  ['sit', '옆에 앉기', '🪑'],
-                  ['wave', '인사하기', '👋'],
-                  ['five', '하이파이브', '🙌'],
-                  ['hug', '안아주기', '🤗'],
-                  ['heart', '하트 보내기', '💗'],
-                ].map(([k, label, e]) => (
-                  <button
-                    key={k}
-                    onClick={() => {
-                      if (k === 'hand' && myHold === sel.id) {
-                        live.hold(null)
-                        setProfileId(null)
-                        return
-                      }
-                      act(k, sel.id)
-                    }}
-                    className="squish flex flex-col items-center gap-0.5 rounded-2xl bg-white py-2.5 text-xs shadow-sm"
-                  >
-                    <span className="text-2xl">{e}</span>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {sel.id !== me.id && (
-              <button
-                onClick={() => {
-                  onGreet(sel)
-                  setProfileId(null)
-                }}
-                className="squish mt-2 w-full rounded-2xl bg-accent py-3.5 font-cute text-lg text-white shadow-[0_4px_0_var(--color-accent-deep)]"
-              >
-                <Icon name="chat" size={24} /> 1:1 채팅하기
-              </button>
-            )}
-            {me.is_admin && sel.id !== me.id && !sel.is_admin && (
+        <ProfileSheet
+          p={sel}
+          me={me}
+          now={now}
+          onClose={() => {
+            setProfileId(null)
+            setConfirmRoomKick(false)
+          }}
+          onChat={() => onGreet(sel)}
+          onKick={onKick}
+          footer={
+            isOwner && sel.id !== me.id && invites.some((x) => x.owner_id === me.id && x.member_id === sel.id) ? (
               <button
                 onClick={async () => {
-                  if (!confirmKick) return setConfirmKick(true)
-                  const ok = await onKick(sel)
-                  if (ok) setProfileId(null)
-                  else setKickError('내보내기에 실패했어요.')
+                  if (!confirmRoomKick) return setConfirmRoomKick(true)
+                  if (myHold === sel.id) live.hold(null)
+                  await inv.remove(me.id, sel.id)
+                  setConfirmRoomKick(false)
+                  setProfileId(null)
                 }}
-                className={`squish w-full rounded-2xl py-3 font-cute text-base ${confirmKick ? 'bg-[#E25A6A] text-white' : 'bg-white text-[#E25A6A]'}`}
+                className={`squish w-full rounded-2xl py-3 font-cute text-base ${confirmRoomKick ? 'bg-[#E25A6A] text-white' : 'bg-white text-[#E25A6A]'}`}
               >
-                {confirmKick ? `정말 ${sel.nickname} 님을 내보낼까요? 한 번 더 누르기` : '채팅방에서 내보내기'}
+                {confirmRoomKick ? `${sel.nickname} 님을 내 방에서 내보낼까요? 한 번 더 누르기` : '내 방에서 내보내기'}
               </button>
-            )}
-            {kickError && <p className="text-sm text-accent-deep">{kickError}</p>}
-          </div>
-        </Sheet>
+            ) : undefined
+          }
+        >
+          {sel.id !== me.id && live.here.has(sel.id) && !editing && (
+            <div className="grid w-full grid-cols-3 gap-2">
+              {[
+                ['hand', myHold === sel.id ? '손 놓기' : '손잡기', '🤝'],
+                ['sit', '옆에 앉기', '🪑'],
+                ['wave', '인사하기', '👋'],
+                ['five', '하이파이브', '🙌'],
+                ['hug', '안아주기', '🤗'],
+                ['heart', '하트 보내기', '💗'],
+              ].map(([k, label, e]) => (
+                <button
+                  key={k}
+                  onClick={() => {
+                    if (k === 'hand' && myHold === sel.id) {
+                      live.hold(null)
+                      setProfileId(null)
+                      return
+                    }
+                    act(k, sel.id)
+                  }}
+                  className="squish flex flex-col items-center gap-0.5 rounded-2xl bg-white py-2.5 text-xs shadow-sm"
+                >
+                  <span className="text-2xl">{e}</span>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </ProfileSheet>
       )}
 
       {statusOpen && (

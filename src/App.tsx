@@ -571,6 +571,8 @@ export default function App() {
             onUnban={unban}
             onPurge={purge}
             onSetInvite={setInviteCode}
+            onOpenChat={(p) => openChat(p.id)}
+            now={now}
           />
         )}
         {tab === 'me' && (

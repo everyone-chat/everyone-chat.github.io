@@ -3,6 +3,7 @@ import Avatar from './Avatar'
 import { MemberNote, useMemberNotes } from './MemberNote'
 import { useCallAccess } from '../call/access'
 import Icon from './Icon'
+import ProfileSheet from './ProfileSheet'
 import type { Profile } from '../types'
 
 type Props = {
@@ -17,12 +18,17 @@ type Props = {
   onUnban: (p: Profile) => Promise<boolean>
   onPurge: (p: Profile) => Promise<boolean>
   onSetInvite: (code: string) => Promise<string | null>
+  /** 친구 누르면 프로필 → 1:1 채팅 */
+  onOpenChat?: (p: Profile) => void
+  now?: number
 }
 
 const box = 'mt-7 rounded-[28px] border-2 border-white bg-white/70 px-5 py-6'
 const field = 'min-w-0 flex-1 rounded-2xl border-2 border-white bg-white px-4 py-2.5 outline-none focus:border-accent'
 
-export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd, onRemove, onKick, banned, onUnban, onPurge, onSetInvite }: Props) {
+export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd, onRemove, onKick, banned, onUnban, onPurge, onSetInvite, onOpenChat, now }: Props) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openP = openId ? friends.find((f) => f.id === openId) ?? allMembers.find((f) => f.id === openId) : undefined
   const [invite, setInvite] = useState('')
   const [inviteMsg, setInviteMsg] = useState('')
   const [editing, setEditing] = useState(false)
@@ -135,8 +141,10 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
         <ul className="flex flex-col gap-3">
           {friends.map((f) => (
             <li key={f.id} className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2">
-              <Avatar look={f.emoji} color={f.color} size={36} headOnly />
-              <span className="min-w-0 flex-1 truncate">{f.nickname}</span>
+              <button onClick={() => setOpenId(f.id)} className="squish flex min-w-0 flex-1 items-center gap-3 text-left">
+                <Avatar look={f.emoji} color={f.color} size={36} headOnly />
+                <span className="min-w-0 flex-1 truncate">{f.nickname}</span>
+              </button>
               <button
                 onClick={async () => {
                   if (!ask(f.id)) return
@@ -266,6 +274,7 @@ export default function FriendsPanel({ me, friends, allMembers, onSetCode, onAdd
           )}
         </section>
       )}
+      {openP && <ProfileSheet p={openP} me={me} now={now ?? Date.now()} onClose={() => setOpenId(null)} onChat={onOpenChat ? () => onOpenChat(openP) : undefined} onKick={onKick} />}
     </>
   )
 }

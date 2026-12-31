@@ -8,7 +8,8 @@ import { MAX_FILE_MB, MAX_VIDEO_MB, copyImage, saveMedia, fileKind, fileSizeText
 import FileCard, { fileIcon } from '../components/FileCard'
 import FileViewer from '../components/FileViewer'
 import type { ChatSkin } from '../settings'
-import { isOnline, timeAgo, type Message, type Profile } from '../types'
+import { isOnline, type Message, type Profile } from '../types'
+import ProfileSheet from '../components/ProfileSheet'
 
 type Props = {
   me: Profile
@@ -69,6 +70,7 @@ const SKINS: Record<ChatSkin, { root: string; header: string; list: string; form
 
 export default function Chat({ me, profileMap, messages, peer, now, onBack, loading, draft, onDraftChange, onSend, onDelete, onClearAll, peerReadId, skin = 'bubble', onCall }: Props) {
   // 상대가 어디까지 읽었나: 읽음 기록 + 상대가 답장을 보냈으면 그 앞 메시지는 당연히 읽은 것
+  const [peerOpen, setPeerOpen] = useState(false)
   let readUpTo = peerReadId
   for (const m of messages) if (m.user_id === peer.id && m.id > readUpTo) readUpTo = m.id
   // 내 메시지 중 상대가 읽은 마지막 것 → 그 아래에만 "읽음" 표시
@@ -457,18 +459,13 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           <button onClick={onBack} className="squish -ml-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-2xl" aria-label="뒤로">
             ‹
           </button>
+          <button onClick={() => setPeerOpen(true)} className="squish flex min-w-0 items-center gap-2 text-left" aria-label="프로필 보기">
           <Avatar look={peer.emoji} color={peer.color} size={40} headOnly />
           <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <h1 className="truncate font-cute text-xl leading-tight">{peer.nickname}</h1>
-              {isOnline(peer, now) ? (
-                <span className="shrink-0 rounded-full bg-[#E3F6EC] px-2 py-0.5 text-[11px] font-bold text-[#2E9E62]">● 온라인</span>
-              ) : (
-                <span className="shrink-0 rounded-full bg-[#EEEAF3] px-2 py-0.5 text-[11px] font-bold text-ink-soft">오프라인</span>
-              )}
-            </div>
-            {!isOnline(peer, now) && peer.last_seen && <p className="text-xs text-ink-soft">마지막 접속 {timeAgo(peer.last_seen, now)}</p>}
+            <h1 className="truncate font-cute text-xl leading-tight">{peer.nickname}</h1>
+            <p className="text-xs text-ink-soft">{isOnline(peer, now) ? <><span className="text-[#3DBE7A]">● </span>접속 중</> : '오프라인'}</p>
           </div>
+          </button>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
         {onCall && (
@@ -899,6 +896,7 @@ export default function Chat({ me, profileMap, messages, peer, now, onBack, load
           <button onClick={() => setAudioUrl(null)} className="rounded-full bg-[#F3EEFF] px-3 py-1.5 text-xs">닫기</button>
         </div>
       )}
+      {peerOpen && <ProfileSheet p={peer} me={me} now={now} onClose={() => setPeerOpen(false)} />}
     </div>
   )
 }
